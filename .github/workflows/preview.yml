@@ -13,6 +13,7 @@ jobs:
         environment: github-pages
         runs-on: ubuntu-latest
         permissions:
+            contents: write
             pull-requests: write
         steps:
             - name: Checkout PR
@@ -20,26 +21,13 @@ jobs:
               with:
                   ref: ${{ github.event.pull_request.head.sha }}
                   allow-unsafe-pr-checkout: true
+                  persist-credentials: false
 
-            - name: Deploy to GH-Pages
+            # action: auto deploys on opened/reopened/synchronize and removes on closed
+            - name: Deploy or remove preview on GH-Pages
               uses: rossjrw/pr-preview-action@v1
-              id: preview_step
-              if: contains(['opened', 'reopened', 'synchronize'], ${{ github.event.action }})
               with:
                   source-dir: .
                   preview-branch: gh-pages
                   umbrella-dir: pr-preview
-                  deploy-repository: "key4hep/eede"
-                  token: ${{ secrets.PR_TOKEN }}
                   action: auto
-
-            - name: Remove preview
-              uses: rossjrw/pr-preview-action@v1
-              if: github.event.action == 'closed' && !github.event.pull_request.merged
-              with:
-                  source-dir: .
-                  preview-branch: gh-pages
-                  umbrella-dir: pr-preview
-                  deploy-repository: "key4hep/eede"
-                  token: ${{ secrets.PR_TOKEN }}
-                  action: remove
