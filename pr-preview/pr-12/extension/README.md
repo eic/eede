@@ -31,15 +31,16 @@ sets `<html data-eede-cors='{"version":"…","hosts":[…]}'>`, so that eede can
 tell whether the extension is installed and covers a file's server, and
 otherwise say how to install it.
 
-- **No credentials exposed:** with `Access-Control-Allow-Origin: *`, browsers don't let pages read responses to requests made with cookies or client certificates, so only public files become readable.
+- **Cookies:** with `Access-Control-Allow-Origin: *`, browsers don't let pages read responses to requests sent with cookies or HTTP authentication, so files protected by a login session stay unreadable.
+- **TLS client certificates are not covered:** Chromium can send a client certificate even with requests made without credentials ([Chromium issue 409343000](https://issues.chromium.org/issues/409343000)). A file that a server protects only by client certificate can then become readable to the page origins above. Install the extension only if you trust those origins with such files, or don't keep a client certificate for these servers in the browser.
 - **Adding a server:** add it to `requestDomains` in `rules.json` and to `host_permissions` in `manifest.json`.
 
 ## Install
 
 Download `eede-cors-extension` from the
 [Browser extension workflow](../../../actions/workflows/extension.yml)'s
-latest run and unzip it: the folder holds `manifest.json`, `rules.json` and
-this README. Or use this folder.
+latest run and unzip it once: the folder holds `manifest.json`, `rules.json`,
+`detect.js` and this README. Or use this folder.
 
 - **Chrome, Edge, other Chromium browsers:**
   1. Open `chrome://extensions` and turn on Developer mode.
