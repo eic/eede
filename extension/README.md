@@ -25,7 +25,11 @@ The rule only applies when **all** of these hold:
 - **page** is on `eic.github.io` or `key4hep.github.io`, or on `localhost` or `127.0.0.1` for development;
 - **method** is `GET`, `HEAD` or `OPTIONS`.
 
-The extension has no scripts, reads no pages and sends nothing anywhere.
+The extension reads no pages and sends nothing anywhere. Its one script,
+[detect.js](detect.js), runs on eede's pages (the page origins above) and
+sets `<html data-eede-cors='{"version":"…","hosts":[…]}'>`, so that eede can
+tell whether the extension is installed and covers a file's server, and
+otherwise say how to install it.
 
 - **No credentials exposed:** with `Access-Control-Allow-Origin: *`, browsers don't let pages read responses to requests made with cookies or client certificates, so only public files become readable.
 - **Adding a server:** add it to `requestDomains` in `rules.json` and to `host_permissions` in `manifest.json`.
@@ -63,4 +67,5 @@ It needs Playwright with Chromium, and network access to `key4hep.web.cern.ch`. 
 
 - without the extension, the read is blocked;
 - with it, single- and multi-range reads work, and `POST` stays blocked;
-- from a page origin the rule doesn't list (`127.0.0.2`), the read is still blocked.
+- from a page origin the rule doesn't list (`127.0.0.2`), the read is still blocked;
+- the `data-eede-cors` attribute is set on a listed page origin only.

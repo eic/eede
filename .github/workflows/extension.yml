@@ -50,5 +50,6 @@ jobs:
                   path: |
                       extension/manifest.json
                       extension/rules.json
+                      extension/detect.js
                       extension/README.md
                   if-no-files-found: error

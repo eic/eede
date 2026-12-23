@@ -33,6 +33,9 @@ async function reads(withExtension, origin) {
   });
   const page = await context.newPage();
   await page.goto(origin);
+  const detected = await page.evaluate(
+    () => document.documentElement.dataset.eedeCors ?? null,
+  );
   const result = await page.evaluate(async (url) => {
     const attempt = async (init) => {
       try {
@@ -50,7 +53,7 @@ async function reads(withExtension, origin) {
     };
   }, file);
   await context.close();
-  return result;
+  return { ...result, detected };
 }
 
 (async () => {
@@ -61,16 +64,21 @@ async function reads(withExtension, origin) {
     const without = await reads(false, at(listed));
     console.log("without extension:      ", without);
     assert.equal(without.single, "blocked");
+    assert.equal(without.detected, null);
 
     const withExt = await reads(true, at(listed));
     console.log("with extension:         ", withExt);
     assert.match(withExt.single, /^206 bytes 0-3\/\d+$/);
     assert.match(withExt.multi, /^206 multipart\/byteranges/);
     assert.equal(withExt.post, "blocked");
+    const { version, hosts } = JSON.parse(withExt.detected);
+    assert.match(version, /^\d+\.\d+\.\d+$/);
+    assert.ok(hosts.includes("key4hep.web.cern.ch"));
 
     const other = await reads(true, at(unlisted));
     console.log("with, unlisted origin:  ", other);
     assert.equal(other.single, "blocked");
+    assert.equal(other.detected, null);
     console.log("ok");
   } finally {
     listed.close();
