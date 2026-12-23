@@ -87,14 +87,18 @@ function fileCollections() {
 /**
  * After the linked file is loaded: selects the collections, event and view
  * of the link and shows them. Returns false (after a warning) if the view
- * cannot be shown, which leaves the event and view selectors open.
+ * is not shown, which leaves the event and view selectors open: when part
+ * of the link is wrong (the warning stays readable; Visualize shows the
+ * rest).
  */
 export function applyDeepLink({ event, view, collections }) {
+  let complete = true;
   if (collections !== undefined) {
     const available = new Set(fileCollections());
     const missing = collections.filter((name) => !available.has(name));
     if (missing.length > 0) {
       warningMsg(`Not in the file: ${missing.join(", ")}`);
+      complete = false;
     }
     const shown = collections.filter((name) => available.has(name));
     if (shown.length === 0) return false;
@@ -102,7 +106,8 @@ export function applyDeepLink({ event, view, collections }) {
   }
 
   if (event !== undefined) {
-    const index = getEventIndex(event);
+    // the whole parameter is the number: not "1.5" or "1garbage"
+    const index = /^-?\d+$/.test(event.trim()) ? getEventIndex(event) : -1;
     if (index < 0) {
       warningMsg(`No event ${event} in the file`);
       return false;
@@ -123,6 +128,7 @@ export function applyDeepLink({ event, view, collections }) {
     button.style.backgroundColor =
       button.textContent === name ? "#c5c5c5" : "#f1f1f1";
   }
+  if (!complete) return false;
   document.getElementById("visualize-button").click();
   return true;
 }
