@@ -1,33 +1,91 @@
+# Second half of the PR preview: deploys (or removes) the preview that
+# preview-build.yml uploaded, to pr-preview/pr-<number>/ on gh-pages.
+# Runs from the default branch with a write token; it never runs PR code, it
+# only publishes the uploaded files, as the preview did before.
 name: Deploy PR previews to GitHub Pages
-concurrency: preview-${{ github.ref }}
 on:
-    pull_request_target:
-        types:
-            - opened
-            - reopened
-            - synchronize
-            - closed
+    workflow_run:
+        workflows: [Build PR preview]
+        types: [completed]
+
+# One gh-pages push at a time
+concurrency:
+    group: pr-preview-deploy
+    cancel-in-progress: false
 
 jobs:
     deploy-preview:
+        # Dependabot-triggered runs get a read-only token: no preview for those
+        if: >
+            github.event.workflow_run.conclusion == 'success' &&
+            github.event.workflow_run.actor.login != 'dependabot[bot]'
         environment: github-pages
         runs-on: ubuntu-latest
         permissions:
+            actions: read
             contents: write
             pull-requests: write
         steps:
-            - name: Checkout PR
+            # The default branch, not the PR: the deploy action needs a git
+            # work tree
+            - name: Checkout
               uses: actions/checkout@v4
               with:
-                  ref: ${{ github.event.pull_request.head.sha }}
-                  allow-unsafe-pr-checkout: true
                   persist-credentials: false
 
-            # action: auto deploys on opened/reopened/synchronize and removes on closed
+            - name: Download PR number and action
+              uses: actions/download-artifact@v4
+              with:
+                  name: preview-meta
+                  path: ${{ runner.temp }}/preview-meta
+                  run-id: ${{ github.event.workflow_run.id }}
+                  github-token: ${{ github.token }}
+
+            # The artifact comes from a PR run, so check it: the number must be
+            # the PR whose head commit the run built, the action deploy/remove
+            - name: Check PR number and action
+              id: meta
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  META: ${{ runner.temp }}/preview-meta
+                  HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+              run: |
+                  number=$(cat "$META/pr-number")
+                  action=$(cat "$META/action")
+                  [[ "$number" =~ ^[0-9]+$ ]] || { echo "::error::bad PR number"; exit 1; }
+                  [[ "$action" == deploy || "$action" == remove ]] || { echo "::error::bad action"; exit 1; }
+                  pr_head=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$number" --jq .head.sha)
+                  [[ "$pr_head" == "$HEAD_SHA" ]] || { echo "::error::PR #$number is not at $HEAD_SHA"; exit 1; }
+                  echo "number=$number" >> "$GITHUB_OUTPUT"
+                  echo "action=$action" >> "$GITHUB_OUTPUT"
+
+            - name: Download site
+              if: steps.meta.outputs.action == 'deploy'
+              uses: actions/download-artifact@v4
+              with:
+                  name: preview-site
+                  path: _preview-site
+                  run-id: ${{ github.event.workflow_run.id }}
+                  github-token: ${{ github.token }}
+
             - name: Deploy or remove preview on GH-Pages
+              id: preview
               uses: rossjrw/pr-preview-action@v1
               with:
-                  source-dir: .
+                  source-dir: _preview-site
                   preview-branch: gh-pages
                   umbrella-dir: pr-preview
-                  action: auto
+                  pr-number: ${{ steps.meta.outputs.number }}
+                  action: ${{ steps.meta.outputs.action }}
+                  # its own comment step takes the PR from a pull_request event
+                  comment: false
+                  deploy-commit-message: Deploy preview for PR ${{ steps.meta.outputs.number }}
+                  remove-commit-message: Remove preview for PR ${{ steps.meta.outputs.number }}
+
+            - name: Comment on the PR
+              uses: marocchino/sticky-pull-request-comment@v2
+              with:
+                  header: pr-preview
+                  number: ${{ steps.meta.outputs.number }}
+                  message: |
+                      ${{ steps.meta.outputs.action == 'deploy' && format('PR preview: {0} (commit {1})', steps.preview.outputs.preview-url, github.event.workflow_run.head_sha) || 'PR preview removed.' }}

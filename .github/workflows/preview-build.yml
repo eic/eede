@@ -1,0 +1,47 @@
+# First half of the PR preview: runs on the PR, with a read-only token and no
+# secrets, and uploads the site and what to do with it. The second half
+# (preview.yml, on workflow_run) deploys it. GitHub blocks pull_request_target
+# in public repositories by default since 2026-12-02, which made the former
+# single-workflow preview end in startup_failure.
+name: Build PR preview
+on:
+    pull_request:
+        types: [opened, reopened, synchronize, closed]
+
+permissions:
+    contents: read
+
+jobs:
+    build:
+        runs-on: ubuntu-latest
+        steps:
+            - name: Checkout PR
+              if: github.event.action != 'closed'
+              uses: actions/checkout@v4
+              with:
+                  persist-credentials: false
+
+            # eede is static: the site is the repository (hidden files left out)
+            - name: Upload site
+              if: github.event.action != 'closed'
+              uses: actions/upload-artifact@v4
+              with:
+                  name: preview-site
+                  path: .
+                  retention-days: 1
+
+            - name: Record PR number and action
+              env:
+                  PR_NUMBER: ${{ github.event.number }}
+                  PR_ACTION: ${{ github.event.action == 'closed' && 'remove' || 'deploy' }}
+              run: |
+                  mkdir preview-meta
+                  echo "$PR_NUMBER" > preview-meta/pr-number
+                  echo "$PR_ACTION" > preview-meta/action
+
+            - name: Upload PR number and action
+              uses: actions/upload-artifact@v4
+              with:
+                  name: preview-meta
+                  path: preview-meta
+                  retention-days: 1
