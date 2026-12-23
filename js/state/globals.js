@@ -42,6 +42,7 @@ export function schemaWithLinks() {
 const fileData = {
   json: null,
   name: null,
+  root: null, // podio ROOT file (see loaders/rootFile.js); events are read on demand
 };
 
 export function setFileName(fileName) {
@@ -54,6 +55,7 @@ export function getFileName() {
 
 export function setFileData(jsonData) {
   fileData.json = jsonData;
+  fileData.root = null;
 
   const eventNumbers = Object.keys(fileData.json)
     .map((eventKey) => parseInt(eventKey.replace("Event ", ""))) // i.e. "Event 4"
@@ -73,6 +75,24 @@ export function setFileData(jsonData) {
 
 export function getFileData() {
   return fileData.json;
+}
+
+// A podio ROOT file: events 0..entries-1, converted when first shown.
+export function setRootFileData(rootFile) {
+  if (rootFile.entries === 0) {
+    return {
+      err: true,
+      msg: "ERROR: No events found in the provided ROOT file!",
+    };
+  }
+  fileData.root = rootFile;
+  fileData.json = {};
+  setEventNumbers([...Array(rootFile.entries).keys()]);
+  return { err: false };
+}
+
+export function getRootFile() {
+  return fileData.root;
 }
 
 /*

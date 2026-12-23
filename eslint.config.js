@@ -5,6 +5,8 @@ import css from "@eslint/css";
 import { defineConfig } from "eslint/config";
 
 export default defineConfig([
+  // edm4hep2json output: holds 64-bit integers, as EDM4hep files do
+  { ignores: ["test/root/*.edm4hep2json.json"] },
   {
     files: ["js/**/*.{js,mjs,cjs}"],
     plugins: { js },
