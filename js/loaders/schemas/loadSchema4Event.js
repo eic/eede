@@ -107,15 +107,24 @@ export function handleSchema4Event(eventData) {
 
   for (const dataTypeName of supportedDataTypeNames) {
     const supportedCollType = `${dataTypeName}Collection`;
-    const possibleOneToOneRelations =
-      supportedEDM4hepTypes[dataTypeName].oneToOneRelations ?? [];
-    const possibleOneToManyRelations =
-      supportedEDM4hepTypes[dataTypeName].oneToManyRelations ?? [];
 
     for (const collObj of Object.values(eventData)) {
       if (collObj.collType !== supportedCollType) {
         continue;
       }
+      // The relations of the collection's own datamodel when it is not
+      // EDM4hep (see edm4eic.js): those eede has a link type for
+      const ownRelations = (relations) =>
+        relations?.filter((rel) => rel.name in linkTypes);
+      const possibleOneToOneRelations =
+        ownRelations(collObj.oneToOneRelations) ??
+        supportedEDM4hepTypes[dataTypeName].oneToOneRelations ??
+        [];
+      const possibleOneToManyRelations =
+        ownRelations(collObj.oneToManyRelations) ??
+        supportedEDM4hepTypes[dataTypeName].oneToManyRelations ??
+        [];
+      const relationLinks = visObjects.datatypes[dataTypeName];
 
       const fromVisCollection = visObjects.datatypes[
         dataTypeName
@@ -142,7 +151,7 @@ export function handleSchema4Event(eventData) {
           const linkType = linkTypes[rel.name];
           const link = new linkType(fromObject, toObject);
           fromObject.oneToOneRelations[rel.name] = link;
-          visObjects.datatypes[dataTypeName].oneToOne[rel.name].push(link);
+          (relationLinks.oneToOne[rel.name] ??= []).push(link);
         }
       });
 
@@ -163,8 +172,8 @@ export function handleSchema4Event(eventData) {
 
             const linkType = linkTypes[rel.name];
             const link = new linkType(fromObject, toObject);
-            fromObject.oneToManyRelations[rel.name].push(link);
-            visObjects.datatypes[dataTypeName].oneToMany[rel.name].push(link);
+            (fromObject.oneToManyRelations[rel.name] ??= []).push(link);
+            (relationLinks.oneToMany[rel.name] ??= []).push(link);
           }
         }
       });

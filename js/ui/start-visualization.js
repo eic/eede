@@ -86,7 +86,8 @@ document
 
     selectViewInformation();
 
-    await loadEvent(eventIndex);
+    // false: another event or file was asked for meanwhile
+    if (!(await loadEvent(eventIndex))) return;
     updateEventDisplay();
 
     await activateView();
