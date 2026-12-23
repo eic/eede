@@ -13,6 +13,7 @@ import { loadEvent } from "../loaders/loadEvent.js";
 
 // Utils
 import { updateEventDisplay } from "../lib/utils/event-display.js";
+import { showMessage } from "../lib/utils/messages.js";
 
 // UI logic
 import { activateView } from "./activate-view.js";
@@ -22,22 +23,31 @@ const nextEvent = document.getElementById("next-event");
 
 export async function switchEvent(eventIndex) {
   saveCurrentScrollPosition(getViewportPosition());
-  await loadEvent(eventIndex);
+  let current;
+  try {
+    current = await loadEvent(eventIndex);
+  } catch (error) {
+    // the current event stays shown
+    showMessage(
+      `Could not read event ${getEventNumbers()[eventIndex]}: ${error.message}`,
+    );
+    return;
+  }
+  // another event was asked for meanwhile
+  if (!current) return;
   updateEventDisplay();
 
   await activateView();
 }
 
 previousEvent.addEventListener("click", () => {
-  const eventNumbers = getEventNumbers();
   const currentEventIndex = getCurrentEventIndex();
 
   if (currentEventIndex <= 0) {
     return;
   }
 
-  const newEventNum = `${eventNumbers[currentEventIndex - 1]}`;
-  switchEvent(newEventNum);
+  switchEvent(currentEventIndex - 1);
 });
 
 nextEvent.addEventListener("click", () => {
@@ -48,8 +58,7 @@ nextEvent.addEventListener("click", () => {
     return;
   }
 
-  const newEventNum = `${eventNumbers[currentEventIndex + 1]}`;
-  switchEvent(newEventNum);
+  switchEvent(currentEventIndex + 1);
 });
 
 document.getElementById("selected-event").addEventListener("click", () => {

@@ -28,6 +28,7 @@ import {
   showInputModalCloseButton,
   clearInputModal,
   showInputModal,
+  clearEventAndViewSelectors,
 } from "./modals/input.js";
 
 // After a file is loaded: fill the event selector and offer the views.
@@ -71,19 +72,33 @@ function showEventAndViewSelectors(fileName) {
     "initial";
 }
 
+// Files are read asynchronously, and the user can pick or enter another one
+// meanwhile: only the file asked for last is shown. Each load takes a number;
+// a load that is no longer the latest changes nothing.
+let latestFileLoad = 0;
+
+// A new file is being opened: the previous one's event and view selectors go
+// (the entered URL stays).
+function startFileLoad() {
+  clearEventAndViewSelectors();
+  return ++latestFileLoad;
+}
+
 // podio ROOT file (TTree or RNTuple), a picked File or an http(s) URL: only
 // its metadata is read here, the events when they are shown. A URL is read
 // with HTTP range requests; its server must allow them (and CORS).
-async function loadRootFile(source, name) {
+async function loadRootFile(source, name, load) {
   let rootFile;
   try {
     rootFile = await openRootFile(source);
   } catch (error) {
-    errorMsg(
-      `Could not read the ROOT file: ${(await httpProblem(source)) ?? error.message}`,
-    );
+    const problem = (await httpProblem(source)) ?? error.message;
+    if (load === latestFileLoad) {
+      errorMsg(`Could not read the ROOT file: ${problem}`);
+    }
     return;
   }
+  if (load !== latestFileLoad) return;
   const ret = setRootFileData(rootFile);
   if (ret.err === true) {
     errorMsg(ret.msg);
@@ -107,7 +122,8 @@ async function httpProblem(source) {
   return undefined;
 }
 
-function setJsonData(json, name) {
+function setJsonData(json, name, load) {
+  if (load !== latestFileLoad) return;
   const ret = setFileData(json);
   if (ret.err === true) {
     errorMsg(ret.msg);
@@ -116,7 +132,7 @@ function setJsonData(json, name) {
   showEventAndViewSelectors(name);
 }
 
-async function loadJsonUrl(url, name) {
+async function loadJsonUrl(url, name, load) {
   let json;
   try {
     const response = await fetch(url);
@@ -125,10 +141,22 @@ async function loadJsonUrl(url, name) {
     }
     json = await response.json();
   } catch (error) {
-    errorMsg(`Could not read the JSON file: ${error.message}`);
+    if (load === latestFileLoad) {
+      errorMsg(`Could not read the JSON file: ${error.message}`);
+    }
     return;
   }
-  setJsonData(json, name);
+  setJsonData(json, name, load);
+}
+
+// The file name in a URL's path, decoded if it is valid percent-encoding
+function urlFileName(url) {
+  const last = url.pathname.split("/").pop();
+  try {
+    return decodeURIComponent(last) || url.href;
+  } catch {
+    return last || url.href;
+  }
 }
 
 // An http(s) URL of a ROOT or EDM4hep JSON file, told apart by the extension
@@ -149,15 +177,16 @@ export async function loadUrl(text) {
   }
   hideInputModalCloseButton();
   clearAllEventData();
-  const name = decodeURIComponent(url.pathname.split("/").pop()) || url.href;
+  const load = startFileLoad();
+  const name = urlFileName(url);
   if (url.pathname.endsWith(".root")) {
-    await loadRootFile(url.href, name);
+    await loadRootFile(url.href, name, load);
   } else {
-    await loadJsonUrl(url.href, name);
+    await loadJsonUrl(url.href, name, load);
   }
 }
 
-function loadJsonFile(file) {
+function loadJsonFile(file, load) {
   if (!file.name.endsWith("edm4hep.json")) {
     warningMsg("Provided file might not contain EDM4hep event data!");
   }
@@ -169,8 +198,15 @@ function loadJsonFile(file) {
 
   const reader = new FileReader();
   reader.addEventListener("load", (event) => {
-    const fileText = event.target.result;
-    setJsonData(JSON.parse(fileText), file.name);
+    if (load !== latestFileLoad) return;
+    let json;
+    try {
+      json = JSON.parse(event.target.result);
+    } catch (error) {
+      errorMsg(`Could not read the JSON file: ${error.message}`);
+      return;
+    }
+    setJsonData(json, file.name, load);
   });
   reader.readAsText(file);
 }
@@ -184,10 +220,11 @@ document
     if (file === undefined) {
       return;
     }
+    const load = startFileLoad();
     if (file.name.endsWith(".root")) {
-      loadRootFile(file, file.name);
+      loadRootFile(file, file.name, load);
     } else {
-      loadJsonFile(file);
+      loadJsonFile(file, load);
     }
   });
 
@@ -227,6 +264,7 @@ if (fileParameter) {
 }
 
 document.getElementById("change-file").addEventListener("click", () => {
+  latestFileLoad++; // a file still being read is no longer wanted
   clearInputModal();
   showInputModalCloseButton();
   clearAllEventData();
