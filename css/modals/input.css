@@ -55,6 +55,13 @@
   color: var(--color-neutral-50);
 }
 
+#input-modal-example-select {
+  max-width: 60vw;
+  padding: 4px;
+  border: 1px solid var(--color-neutral-400);
+  border-radius: var(--border-radius);
+}
+
 #event-selector {
   display: none;
 }

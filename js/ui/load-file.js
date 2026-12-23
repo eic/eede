@@ -17,6 +17,7 @@ import { warningMsg, errorMsg } from "../lib/utils/messages.js";
 // Loaders
 import { openRootFile } from "../loaders/rootFile.js";
 import { hideWelcomeModal } from "./modals/welcome.js";
+import { examples } from "./examples.js";
 
 // Visualization code
 import { possibleViews } from "../viz/views/viewsDictionary.js";
@@ -204,6 +205,17 @@ document
     event.preventDefault();
     document.getElementById("input-modal-url-button").click();
   });
+
+const exampleSelect = document.getElementById("input-modal-example-select");
+for (const { label, url } of examples) {
+  exampleSelect.add(new Option(label, url));
+}
+exampleSelect.addEventListener("change", () => {
+  const url = exampleSelect.value;
+  if (url === "") return;
+  document.getElementById("input-modal-url-input").value = url;
+  loadUrl(url);
+});
 
 // Deep link: index.html?file=<url> opens that file at once
 const fileParameter = new URLSearchParams(window.location.search).get("file");
