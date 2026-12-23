@@ -1,0 +1,49 @@
+{
+  "manifest_version": 3,
+  "name": "eede: CORS for EDM4hep file servers",
+  "short_name": "eede CORS",
+  "version": "0.2.0",
+  "description": "Lets eede (eic.github.io/eede, key4hep.github.io/eede) read ROOT files from listed XRootD/HTTPS servers that send no CORS headers. Read-only; no other site is affected.",
+  "permissions": ["declarativeNetRequestWithHostAccess"],
+  "host_permissions": [
+    "https://key4hep.web.cern.ch/*",
+    "https://dtn-eic.jlab.org/*",
+    "https://dtn2302.jlab.org/*",
+    "https://dtn2304.jlab.org/*",
+    "https://epicxrd1.sdcc.bnl.gov/*",
+    "https://eic.github.io/*",
+    "https://key4hep.github.io/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*"
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "cors",
+        "enabled": true,
+        "path": "rules.json"
+      }
+    ]
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://eic.github.io/*",
+        "https://key4hep.github.io/*",
+        "http://localhost/*",
+        "http://127.0.0.1/*"
+      ],
+      "js": ["detect.js"],
+      "run_at": "document_start"
+    }
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "eede-cors@eic.github.io",
+      "strict_min_version": "128.0",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
+    }
+  }
+}
