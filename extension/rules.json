@@ -1,0 +1,48 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": {
+      "type": "modifyHeaders",
+      "responseHeaders": [
+        {
+          "header": "Access-Control-Allow-Origin",
+          "operation": "set",
+          "value": "*"
+        },
+        {
+          "header": "Access-Control-Allow-Methods",
+          "operation": "set",
+          "value": "GET, HEAD, OPTIONS"
+        },
+        {
+          "header": "Access-Control-Allow-Headers",
+          "operation": "set",
+          "value": "Range"
+        },
+        {
+          "header": "Access-Control-Expose-Headers",
+          "operation": "set",
+          "value": "Content-Range, Content-Length, Accept-Ranges"
+        }
+      ]
+    },
+    "condition": {
+      "requestDomains": [
+        "key4hep.web.cern.ch",
+        "dtn-eic.jlab.org",
+        "dtn2302.jlab.org",
+        "dtn2304.jlab.org",
+        "epicxrd1.sdcc.bnl.gov"
+      ],
+      "initiatorDomains": [
+        "eic.github.io",
+        "key4hep.github.io",
+        "localhost",
+        "127.0.0.1"
+      ],
+      "requestMethods": ["get", "head", "options"],
+      "resourceTypes": ["xmlhttprequest", "other"]
+    }
+  }
+]
