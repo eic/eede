@@ -16,6 +16,7 @@ import { warningMsg, errorMsg } from "../lib/utils/messages.js";
 
 // Loaders
 import { openRootFile } from "../loaders/rootFile.js";
+import { hideWelcomeModal } from "./modals/welcome.js";
 
 // Visualization code
 import { possibleViews } from "../viz/views/viewsDictionary.js";
@@ -69,14 +70,17 @@ function showEventAndViewSelectors(fileName) {
     "initial";
 }
 
-// podio ROOT file (TTree or RNTuple): only its metadata is read here, the
-// events when they are shown.
-async function loadRootFile(file) {
+// podio ROOT file (TTree or RNTuple), a picked File or an http(s) URL: only
+// its metadata is read here, the events when they are shown. A URL is read
+// with HTTP range requests; its server must allow them (and CORS).
+async function loadRootFile(source, name) {
   let rootFile;
   try {
-    rootFile = await openRootFile(file);
+    rootFile = await openRootFile(source);
   } catch (error) {
-    errorMsg(`Could not read the ROOT file: ${error.message}`);
+    errorMsg(
+      `Could not read the ROOT file: ${(await httpProblem(source)) ?? error.message}`,
+    );
     return;
   }
   const ret = setRootFileData(rootFile);
@@ -84,7 +88,72 @@ async function loadRootFile(file) {
     errorMsg(ret.msg);
     return;
   }
-  showEventAndViewSelectors(file.name);
+  showEventAndViewSelectors(name);
+}
+
+// For a URL that failed to read: the HTTP status, if that was the problem.
+// JSROOT's own message does not say.
+async function httpProblem(source) {
+  if (typeof source !== "string") return undefined;
+  try {
+    const response = await fetch(source, { method: "HEAD" });
+    if (!response.ok) {
+      return `${source}: HTTP ${response.status} ${response.statusText}`;
+    }
+  } catch (error) {
+    return `${source}: ${error.message} (no response, or the server does not allow cross-origin requests)`;
+  }
+  return undefined;
+}
+
+function setJsonData(json, name) {
+  const ret = setFileData(json);
+  if (ret.err === true) {
+    errorMsg(ret.msg);
+    return;
+  }
+  showEventAndViewSelectors(name);
+}
+
+async function loadJsonUrl(url, name) {
+  let json;
+  try {
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status} ${response.statusText}`);
+    }
+    json = await response.json();
+  } catch (error) {
+    errorMsg(`Could not read the JSON file: ${error.message}`);
+    return;
+  }
+  setJsonData(json, name);
+}
+
+// An http(s) URL of a ROOT or EDM4hep JSON file, told apart by the extension
+// of its path.
+export async function loadUrl(text) {
+  let url;
+  try {
+    url = new URL(text, document.baseURI);
+  } catch {
+    errorMsg(`Not a URL: ${text}`);
+    return;
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") {
+    errorMsg(
+      `Only http(s) URLs can be opened, not ${url.protocol} (XRootD: use the server's https endpoint)`,
+    );
+    return;
+  }
+  hideInputModalCloseButton();
+  clearAllEventData();
+  const name = decodeURIComponent(url.pathname.split("/").pop()) || url.href;
+  if (url.pathname.endsWith(".root")) {
+    await loadRootFile(url.href, name);
+  } else {
+    await loadJsonUrl(url.href, name);
+  }
 }
 
 function loadJsonFile(file) {
@@ -100,14 +169,7 @@ function loadJsonFile(file) {
   const reader = new FileReader();
   reader.addEventListener("load", (event) => {
     const fileText = event.target.result;
-    let ret = setFileData(JSON.parse(fileText));
-
-    if (ret.err === true) {
-      errorMsg(ret.msg);
-      return;
-    }
-
-    showEventAndViewSelectors(file.name);
+    setJsonData(JSON.parse(fileText), file.name);
   });
   reader.readAsText(file);
 }
@@ -122,11 +184,35 @@ document
       return;
     }
     if (file.name.endsWith(".root")) {
-      loadRootFile(file);
+      loadRootFile(file, file.name);
     } else {
       loadJsonFile(file);
     }
   });
+
+document
+  .getElementById("input-modal-url-button")
+  .addEventListener("click", () => {
+    const text = document.getElementById("input-modal-url-input").value.trim();
+    if (text !== "") loadUrl(text);
+  });
+
+document
+  .getElementById("input-modal-url-input")
+  .addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    document.getElementById("input-modal-url-button").click();
+  });
+
+// Deep link: index.html?file=<url> opens that file at once
+const fileParameter = new URLSearchParams(window.location.search).get("file");
+if (fileParameter) {
+  hideWelcomeModal();
+  showInputModal();
+  document.getElementById("input-modal-url-input").value = fileParameter;
+  loadUrl(fileParameter);
+}
 
 document.getElementById("change-file").addEventListener("click", () => {
   clearInputModal();
