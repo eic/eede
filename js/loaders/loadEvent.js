@@ -7,6 +7,7 @@ import {
   getFileData,
   getRootFile,
   getEventNumbers,
+  getShownCollections,
 } from "../state/globals.js";
 import { readRootEvent } from "./rootFile.js";
 import { formatEventData } from "./handleSchema.js";
@@ -22,8 +23,26 @@ export async function readEventData(eventIndex) {
   const eventNumber = getEventNumbers()[parseInt(eventIndex)];
   const eventKey = `Event ${eventNumber}`;
   if (fileData[eventKey] === undefined) {
-    fileData[eventKey] = await readRootEvent(rootFile, eventNumber);
+    // The collections a link selects (checked against the file) are read
+    // as they are, also those eede doesn't read by default
+    const shown = getShownCollections();
+    const read =
+      shown === null
+        ? rootFile
+        : { ...rootFile, collections: shown, edm4eic: false };
+    fileData[eventKey] = await readRootEvent(read, eventNumber);
   }
+}
+
+// An event with only the collections a link selects, if any
+function shownEvent(event) {
+  const shown = getShownCollections();
+  if (shown === null || event === undefined) return event;
+  return Object.fromEntries(
+    Object.entries(event).filter(
+      ([name, value]) => shown.includes(name) || !value?.collType,
+    ),
+  );
 }
 
 // ROOT events are read asynchronously, and the user can ask for another
@@ -46,8 +65,9 @@ export async function loadEvent(eventIndex) {
 
   if (eventCollection[currentEventIndex] === undefined) {
     // Retrieve an event by its index
+    const eventKey = `Event ${getCurrentEventNumber()}`;
     const objects = formatEventData(
-      getFileData(),
+      { [eventKey]: shownEvent(getFileData()[eventKey]) },
       getCurrentEventNumber(),
       getRootFile()?.schema,
     );

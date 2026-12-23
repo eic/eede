@@ -100,6 +100,23 @@ describe.each(cases)("$file", ({ file, reference, schema, legacy }) => {
     expect(getCurrentSchemaVersion()).toBe(schema);
   });
 
+  // e.g. a link with collections=RecoMCLinks,MCParticles
+  test("a link collection without one of its ends loaded", async () => {
+    const event = await readRootEvent(withAllCollections(rootFile), 0);
+    const partial = Object.fromEntries(
+      Object.entries(event).filter(
+        ([name, value]) =>
+          !value?.collType ||
+          name === "MCParticles" ||
+          /Association|Link/.test(value.collType),
+      ),
+    );
+    const objects = formatEventData({ "Event 0": partial }, 0, schema);
+    expect(objects.datatypes["edm4hep::MCParticle"].collection.length).toBe(
+      event.MCParticles.collection.length,
+    );
+  });
+
   test.each([0, 1, 2])("eede reads event %i as from JSON", async (entry) => {
     const event = await readRootEvent(rootFile, entry);
     const fromRoot = formatEventData({ [`Event ${entry}`]: event }, entry);

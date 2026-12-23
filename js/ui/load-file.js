@@ -9,6 +9,7 @@ import {
   getEventNumbers,
   setCurrentEventIndex,
   setCurrentView,
+  setFileUrl,
 } from "../state/globals.js";
 
 // Utils
@@ -18,6 +19,8 @@ import { warningMsg, errorMsg } from "../lib/utils/messages.js";
 import { openRootFile } from "../loaders/rootFile.js";
 import { hideWelcomeModal } from "./modals/welcome.js";
 import { examples } from "./examples.js";
+import { noResponseReason } from "../lib/utils/cors-extension.js";
+import { applyDeepLink, readDeepLink } from "./deep-link.js";
 
 // Visualization code
 import { possibleViews } from "../viz/views/viewsDictionary.js";
@@ -92,44 +95,52 @@ async function loadRootFile(source, name, load) {
   try {
     rootFile = await openRootFile(source);
   } catch (error) {
-    const problem = (await httpProblem(source)) ?? error.message;
+    const problem = await httpProblem(source);
     if (load === latestFileLoad) {
-      errorMsg(`Could not read the ROOT file: ${problem}`);
+      errorMsg(
+        `Could not read the ROOT file: ${problem?.reason ?? error.message}`,
+        problem?.link,
+      );
     }
-    return;
+    return false;
   }
-  if (load !== latestFileLoad) return;
+  if (load !== latestFileLoad) return false;
   const ret = setRootFileData(rootFile);
   if (ret.err === true) {
     errorMsg(ret.msg);
-    return;
+    return false;
   }
   showEventAndViewSelectors(name);
+  return true;
 }
 
-// For a URL that failed to read: the HTTP status, if that was the problem.
-// JSROOT's own message does not say.
+// For a URL that failed to read: { reason, link } if the HTTP status or no
+// (readable) response was the problem. JSROOT's own message does not say.
 async function httpProblem(source) {
   if (typeof source !== "string") return undefined;
   try {
     const response = await fetch(source, { method: "HEAD" });
     if (!response.ok) {
-      return `${source}: HTTP ${response.status} ${response.statusText}`;
+      return {
+        reason: `${source}: HTTP ${response.status} ${response.statusText}`,
+      };
     }
-  } catch (error) {
-    return `${source}: ${error.message} (no response, or the server does not allow cross-origin requests)`;
+  } catch {
+    const { reason, link } = noResponseReason(source);
+    return { reason: `${source}: ${reason}`, link };
   }
   return undefined;
 }
 
 function setJsonData(json, name, load) {
-  if (load !== latestFileLoad) return;
+  if (load !== latestFileLoad) return false;
   const ret = setFileData(json);
   if (ret.err === true) {
     errorMsg(ret.msg);
-    return;
+    return false;
   }
   showEventAndViewSelectors(name);
+  return true;
 }
 
 async function loadJsonUrl(url, name, load) {
@@ -142,11 +153,18 @@ async function loadJsonUrl(url, name, load) {
     json = await response.json();
   } catch (error) {
     if (load === latestFileLoad) {
-      errorMsg(`Could not read the JSON file: ${error.message}`);
+      const problem =
+        error instanceof TypeError && error.message.includes("fetch")
+          ? noResponseReason(url)
+          : undefined;
+      errorMsg(
+        `Could not read the JSON file: ${problem?.reason ?? error.message}`,
+        problem?.link,
+      );
     }
-    return;
+    return false;
   }
-  setJsonData(json, name, load);
+  return setJsonData(json, name, load);
 }
 
 // The file name in a URL's path, decoded if it is valid percent-encoding
@@ -160,30 +178,30 @@ function urlFileName(url) {
 }
 
 // An http(s) URL of a ROOT or EDM4hep JSON file, told apart by the extension
-// of its path.
+// of its path. Returns whether the file was loaded.
 export async function loadUrl(text) {
   let url;
   try {
     url = new URL(text, document.baseURI);
   } catch {
     errorMsg(`Not a URL: ${text}`);
-    return;
+    return false;
   }
   if (url.protocol !== "https:" && url.protocol !== "http:") {
     errorMsg(
       `Only http(s) URLs can be opened, not ${url.protocol} (XRootD: use the server's https endpoint)`,
     );
-    return;
+    return false;
   }
   hideInputModalCloseButton();
   clearAllEventData();
   const load = startFileLoad();
   const name = urlFileName(url);
-  if (url.pathname.endsWith(".root")) {
-    await loadRootFile(url.href, name, load);
-  } else {
-    await loadJsonUrl(url.href, name, load);
-  }
+  const loaded = url.pathname.endsWith(".root")
+    ? await loadRootFile(url.href, name, load)
+    : await loadJsonUrl(url.href, name, load);
+  if (loaded) setFileUrl(url.href);
+  return loaded;
 }
 
 function loadJsonFile(file, load) {
@@ -220,6 +238,8 @@ document
     if (file === undefined) {
       return;
     }
+    // a new file: nothing of the previous one or of a link stays
+    clearAllEventData();
     const load = startFileLoad();
     if (file.name.endsWith(".root")) {
       loadRootFile(file, file.name, load);
@@ -254,13 +274,17 @@ exampleSelect.addEventListener("change", () => {
   loadUrl(url);
 });
 
-// Deep link: index.html?file=<url> opens that file at once
-const fileParameter = new URLSearchParams(window.location.search).get("file");
-if (fileParameter) {
-  hideWelcomeModal();
-  showInputModal();
-  document.getElementById("input-modal-url-input").value = fileParameter;
-  loadUrl(fileParameter);
+// Deep link: index.html?file=<url>[&event=..][&view=..][&collections=..]
+// opens that file, and shows that event and view (deep-link.js). Run once
+// all modules are loaded: the view is shown by start-visualization.js.
+const deepLink = readDeepLink(window.location.search);
+if (deepLink.file) {
+  document.addEventListener("DOMContentLoaded", async () => {
+    hideWelcomeModal();
+    showInputModal();
+    document.getElementById("input-modal-url-input").value = deepLink.file;
+    if (await loadUrl(deepLink.file)) applyDeepLink(deepLink);
+  });
 }
 
 document.getElementById("change-file").addEventListener("click", () => {

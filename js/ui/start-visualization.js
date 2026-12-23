@@ -6,6 +6,7 @@ import {
   getEventNumbers,
   getCurrentView,
   getFileName,
+  getShownCollections,
 } from "../state/globals.js";
 import { startPixi, isPixiRunning } from "../state/pixi-state.js";
 
@@ -59,7 +60,11 @@ document
     document.getElementById("left-menu").style.display = "flex";
     document.getElementById("about-information-button").style.display = "block";
 
-    document.getElementById("current-file-name").textContent = getFileName();
+    const shown = getShownCollections();
+    document.getElementById("current-file-name").textContent =
+      shown === null
+        ? getFileName()
+        : `${getFileName()} (only ${shown.join(", ")})`;
     document.getElementById("current-file").style.display = "flex";
 
     const eventSelectorMenu = document.getElementById("event-selector-menu");

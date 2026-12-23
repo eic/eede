@@ -95,6 +95,30 @@ export function getRootFile() {
   return fileData.root;
 }
 
+// The http(s) URL the file was opened from (null for a local file): what
+// a link to the current view needs
+let fileUrl = null;
+
+export function setFileUrl(url) {
+  fileUrl = url;
+}
+
+export function getFileUrl() {
+  return fileUrl;
+}
+
+// Names of the only collections to read and show (deep link "collections"
+// parameter), or null for all
+let shownCollections = null;
+
+export function setShownCollections(names) {
+  shownCollections = names;
+}
+
+export function getShownCollections() {
+  return shownCollections;
+}
+
 /*
  * Event
  */
@@ -196,6 +220,8 @@ export function clearAllEventData() {
   eventNumbers = null;
   currentEventIndex = 0;
   currentView = null;
+  fileUrl = null;
+  shownCollections = null;
 
   Object.keys(eventCollection).forEach((key) => {
     delete eventCollection[key];

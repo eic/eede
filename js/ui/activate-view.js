@@ -16,6 +16,7 @@ import { possibleViews } from "../viz/views/viewsDictionary.js";
 
 // UI logic
 import { handleFilters } from "./filters/handleFilters.js";
+import { updateAddressBar } from "./deep-link.js";
 import { setupToggles } from "./toggle/toggle.js";
 import {
   showViewInformation,
@@ -37,6 +38,7 @@ export async function activateView() {
   }
 
   const viewObjects = await drawView(view);
+  updateAddressBar();
 
   if (viewObjects === null) {
     emptyViewMessage();
