@@ -1,4 +1,5 @@
 import { getApp, createContainer } from "../../state/pixi-state.js";
+import { drawContentInView } from "./lazy.js";
 
 export async function renderObjects(objects) {
   const app = getApp();
@@ -8,10 +9,11 @@ export async function renderObjects(objects) {
   const datatypes = objects.datatypes;
   const associations = objects.associations;
 
+  // boxes now, their content when they come into view
   for (const { collection } of Object.values(datatypes)) {
-    const renderPromises = collection.map((object) => object.draw());
-    await Promise.all(renderPromises);
+    for (const object of collection) object.drawBox();
   }
+  drawContentInView(objects);
 
   for (const { oneToMany, oneToOne } of Object.values(datatypes)) {
     for (const links of Object.values(oneToMany)) {

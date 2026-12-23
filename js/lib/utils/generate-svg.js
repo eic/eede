@@ -1,10 +1,13 @@
 const store = {};
 
-export async function textToSVG(id, text, maxWidth, maxHeight) {
-  if (store[id]) {
-    return store[id];
-  }
+// Cached as promises: boxes are drawn concurrently, and would otherwise all
+// render the same text before the first result is stored.
+export function textToSVG(id, text, maxWidth, maxHeight) {
+  store[id] ??= renderSVG(text, maxWidth, maxHeight);
+  return store[id];
+}
 
+async function renderSVG(text, maxWidth, maxHeight) {
   const mathjaxContainer = await MathJax.tex2svgPromise(
     `\\vphantom{\\overline{X}_{y}^{z}}${text}`,
     {}
@@ -27,13 +30,11 @@ export async function textToSVG(id, text, maxWidth, maxHeight) {
   svg.setAttribute("width", `${finalWidth}px`);
   svg.setAttribute("height", `${finalHeight}px`);
 
-  const src =
+  return (
     "data:image/svg+xml;base64," +
     btoa(
       '<?xml version="1.0" encoding="UTF-8" standalone="no" ?>\n' +
         svg.outerHTML
-    );
-
-  store[id] = src;
-  return src;
+    )
+  );
 }

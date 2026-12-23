@@ -46,15 +46,20 @@ export function redrawBox(object, color, lineColor) {
   object.renderedBox.texture = boxes[key];
 }
 
+// Textures by id, as promises: concurrent draws of the same image load it once
+const loading = new Map();
+
 export async function svgElementToPixiSprite(id, src) {
   if (!Cache.has(id)) {
-    const texture = await Assets.load(src);
-    Cache.set(id, texture);
+    if (!loading.has(id)) {
+      loading.set(
+        id,
+        Assets.load(src).then((texture) => Cache.set(id, texture)),
+      );
+    }
+    await loading.get(id);
   }
-  const texture = Cache.get(id);
-  const sprite = Sprite.from(texture);
-
-  return sprite;
+  return Sprite.from(Cache.get(id));
 }
 
 export function addImageToBox(sprite, box, y) {

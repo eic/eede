@@ -2,7 +2,11 @@ import { EDMObject } from "./itemEDMObject.js";
 import { getName } from "../../lib/utils/getName.js";
 import { parseCharge } from "../../lib/utils/parseCharge.js";
 import { getSimStatusDisplayValuesFromBit } from "../../lib/utils/sim-status.js";
-import { svgElementToPixiSprite, addImageToBox } from "../draw/box.js";
+import {
+  svgElementToPixiSprite,
+  addImageToBox,
+  removeImageFromBox,
+} from "../draw/box.js";
 import { addLinesToBox } from "../draw/font.js";
 import { textToSVG } from "../../lib/utils/generate-svg.js";
 import { objectColor } from "../../lib/constants/vizStyles.js";
@@ -73,7 +77,7 @@ export class MCParticle extends EDMObject {
     </div>`.replace(/\n\s+/g, "");
 
     addLinesToBox([bottomLine], box, nextY);
-    this.drawImage(this.textToRender, this.imageY);
+    this.drawImage();
   }
 
   objectModalLines() {
@@ -116,12 +120,21 @@ export class MCParticle extends EDMObject {
     return [...modalLines];
   }
 
-  async drawImage(text, imageY) {
+  // Shows textToRender (name or PDG, see toggle/show-pdg.js) as an image.
+  // Rendering takes a while: a result whose text was changed meanwhile is
+  // dropped (the render of the new text shows that), and an image already
+  // shown is replaced.
+  async drawImage() {
+    const text = this.textToRender;
     const id = `${text}-${this.imageSize}`;
     const src = await textToSVG(id, text, this.width * 0.9, this.imageSize);
     const sprite = await svgElementToPixiSprite(id, src);
+    if (text !== this.textToRender) return;
+    if (this.image !== undefined) {
+      removeImageFromBox(this.image, this.renderedBox);
+    }
     this.image = sprite;
-    addImageToBox(sprite, this.renderedBox, imageY);
+    addImageToBox(sprite, this.renderedBox, this.imageY);
   }
 
   static setRows(mcCollection) {
