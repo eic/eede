@@ -1,22 +1,32 @@
-export function infoMsg(msg) {
+// Messages are text, never HTML: they can hold a URL from a link
+// (?file=...). An optional link ({ text, href }) is appended.
+function inputMessage(color, prefix, msg, link) {
   const msgDiv = document.getElementById("input-message");
   msgDiv.classList.add("mb-20");
-  msgDiv.style.color = "gray";
-  msgDiv.innerHTML = "<p>Info: " + msg + "</p>";
+  msgDiv.style.color = color;
+  const p = document.createElement("p");
+  p.textContent = `${prefix}: ${msg}`;
+  if (link !== undefined) {
+    const a = document.createElement("a");
+    a.href = link.href;
+    a.target = "_blank";
+    a.rel = "noopener";
+    a.textContent = link.text;
+    p.append(" ", a);
+  }
+  msgDiv.replaceChildren(p);
 }
 
-export function warningMsg(msg) {
-  const msgDiv = document.getElementById("input-message");
-  msgDiv.classList.add("mb-20");
-  msgDiv.style.color = "orange";
-  msgDiv.innerHTML = "<p>Warning: " + msg + "</p>";
+export function infoMsg(msg, link) {
+  inputMessage("gray", "Info", msg, link);
 }
 
-export function errorMsg(msg) {
-  const msgDiv = document.getElementById("input-message");
-  msgDiv.classList.add("mb-20");
-  msgDiv.style.color = "red";
-  msgDiv.innerHTML = "<p>Error: " + msg + "</p>";
+export function warningMsg(msg, link) {
+  inputMessage("orange", "Warning", msg, link);
+}
+
+export function errorMsg(msg, link) {
+  inputMessage("red", "Error", msg, link);
 }
 
 export function emptyViewMessage() {

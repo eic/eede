@@ -21,6 +21,28 @@ available in the
 > ```
 
 
+## Links to a file, event and view
+
+A file at an http(s) URL can be opened with a link:
+
+```
+https://eic.github.io/eede/?file=<url>&event=0&view=reconstructed-particle-tree
+```
+
+| parameter     | value                                                                 |
+| ------------- | --------------------------------------------------------------------- |
+| `file`        | URL of a podio ROOT or EDM4hep JSON file (required)                   |
+| `event`       | event number (default: the first; without `view`, the picker opens)   |
+| `view`        | view name, lower case with `-` between words, e.g. `track-mc-particle` |
+| `collections` | comma-separated names: read and show only these                       |
+
+While such a file is shown, the address bar holds the link to the current
+event and view.
+
+Servers that send no CORS headers, such as the ePIC XRootD servers' HTTPS
+endpoints, need the [eede CORS browser extension](extension/README.md);
+eede says so when it cannot read a file.
+
 ## Running locally
 
 This is [Node.js](https://nodejs.org/en) based project, where the graphics part
