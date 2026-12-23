@@ -5,7 +5,7 @@ import { handleSchema2Event } from "./schemas/loadSchema2Event.js";
 import { handleSchema3Event } from "./schemas/loadSchema3Event.js";
 import { handleSchema4Event } from "./schemas/loadSchema4Event.js";
 
-function determineSchemaVersion(eventData) {
+export function determineSchemaVersion(eventData) {
   // Find schema version from the collection properties
   const schemaVersions = Object.values(eventData).map(
     (c) => c.collSchemaVersion,
