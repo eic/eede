@@ -1,5 +1,5 @@
-// Messages are text, never HTML: they can hold a URL from a link
-// (?file=...). An optional link ({ text, href }) is appended.
+// Messages are text, never HTML: they can hold names read from a file, or
+// a URL from a link (?file=...). An optional link ({ text, href }) is appended.
 function inputMessage(color, prefix, msg, link) {
   const msgDiv = document.getElementById("input-message");
   msgDiv.classList.add("mb-20");

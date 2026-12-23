@@ -3,8 +3,10 @@
 // EICrecon output file (e.g. one of eic/epic's CI artifacts).
 import {
   edm4eicCollections,
+  readEdm4eicEvent,
   showEdm4eicAsEdm4hep,
 } from "../js/loaders/edm4eic.js";
+import { vertexOf } from "../js/lib/utils/vertex.js";
 import { openRootFile, readRootEvent } from "../js/loaders/rootFile.js";
 import { formatEventData } from "../js/loaders/handleSchema.js";
 
@@ -31,7 +33,7 @@ const mcParticle = (PDG) => ({
   parents: [],
   daughters: [],
 });
-const particle = (clusters, tracks, particleIDs) => ({
+const particle = (clusters, tracks, particleIDs, startVertex = unset) => ({
   type: 0,
   energy: 1,
   momentum: { x: 0, y: 0, z: 1 },
@@ -44,7 +46,7 @@ const particle = (clusters, tracks, particleIDs) => ({
   tracks,
   particles: [],
   particleIDs,
-  startVertex: [unset],
+  startVertex: [startVertex],
 });
 const cluster = (energy) => ({
   type: 0,
@@ -62,7 +64,7 @@ function makeEvent() {
       1,
       "edm4eic::ReconstructedParticleCollection",
       [
-        particle([id(11, 0)], [id(20, 0)], [id(30, 0)]),
+        particle([id(11, 0)], [id(20, 0)], [id(30, 0)], id(40, 0)),
         // a cluster in a second collection, at index 1
         particle([id(12, 1)], [], []),
       ],
@@ -158,7 +160,31 @@ function makeEvent() {
   };
 }
 
+const relation = (type, name) => ({ type, name });
 const definitions = {
+  "edm4eic::ReconstructedParticle": {
+    members: [
+      "type",
+      "energy",
+      "momentum",
+      "referencePoint",
+      "charge",
+      "mass",
+      "goodnessOfPID",
+      "PDG",
+    ].map((name) => ({ name })),
+    vectorMembers: [],
+    oneToOneRelations: [
+      relation("edm4eic::Vertex", "startVertex"),
+      relation("edm4hep::ParticleID", "particleIDUsed"),
+    ],
+    oneToManyRelations: [
+      relation("edm4eic::Cluster", "clusters"),
+      relation("edm4eic::Track", "tracks"),
+      relation("edm4eic::ReconstructedParticle", "particles"),
+      relation("edm4hep::ParticleID", "particleIDs"),
+    ],
+  },
   "edm4eic::Track": {
     members: [
       "type",
@@ -179,8 +205,9 @@ const definitions = {
   },
 };
 
-// The part of a PodioFile that edm4eic.js uses
-function fakeFile(event) {
+// The part of a PodioFile that edm4eic.js uses; events: one per entry
+function fakeFile(...events) {
+  const event = Object.assign({}, ...events);
   return {
     datatype: (type) => definitions[type],
     collections: () =>
@@ -190,12 +217,16 @@ function fakeFile(event) {
         type: c.collType,
         isSubset: false,
       })),
-    entries: async () => 1,
-    readEventJson: async (_, { collections }) =>
+    entries: async () => events.length,
+    readEventJson: async (entry, { collections }) =>
       Object.fromEntries(
         collections.map((name) => [
           name,
-          JSON.parse(JSON.stringify(event[name])),
+          JSON.parse(
+            JSON.stringify(
+              events[entry][name] ?? { ...event[name], collection: [] },
+            ),
+          ),
         ]),
       ),
   };
@@ -265,6 +296,11 @@ describe("synthetic EDM4eic event", () => {
     test("vertex particles and particle ID back-references", () => {
       const [vertex] = datatypes["edm4hep::Vertex"].collection;
       expect(vertex.oneToManyRelations.particles[0].to).toBe(p1);
+      // EDM4eic's startVertex is kept as such (EDM4hep >= 0.99: decayVertex)
+      expect(p0.oneToOneRelations.startVertex.to).toBe(vertex);
+      expect(p0.oneToOneRelations.decayVertex).toBeUndefined();
+      expect(vertexOf(p0).to).toBe(vertex);
+      expect(vertexOf(p1)).toBeUndefined();
       const [pid] = datatypes["edm4hep::ParticleID"].collection;
       expect(pid.oneToOneRelations.particle.to).toBe(p0);
     });
@@ -282,6 +318,42 @@ describe("synthetic EDM4eic event", () => {
       expect(links("Cluster")[0].to).toBe(mc[1]);
       expect(links("Track")[0].to).toBe(mc[0]);
     });
+  });
+
+  test("a collection first used after the events looked at is read too", async () => {
+    const first = makeEvent();
+    // event 10: a particle with a cluster of another calorimeter, linked
+    // to MC particles of a collection no earlier link pointed to
+    const later = {
+      ReconstructedParticles: coll(
+        1,
+        "edm4eic::ReconstructedParticleCollection",
+        [particle([id(13, 0)], [], [])],
+      ),
+      EcalEndcapPClusters: coll(13, "edm4eic::ClusterCollection", [cluster(5)]),
+      EcalEndcapPClusterLinks: coll(
+        65,
+        "podio::LinkCollection<edm4eic::Cluster,edm4hep::MCParticle>",
+        [link(id(13, 0), id(52, 0))],
+        1,
+      ),
+      OtherMCParticles: coll(
+        52,
+        "edm4hep::MCParticleCollection",
+        [mcParticle(11)],
+        6,
+      ),
+    };
+    const file = fakeFile(...Array(10).fill(first), later);
+    const names = await edm4eicCollections(file);
+    expect(names).not.toContain("EcalEndcapPClusters");
+    const event = await readEdm4eicEvent(file, 10, names, "current");
+    expect(event.EcalEndcapPClusters.collection).toHaveLength(1);
+    expect(event.EcalEndcapPClusterLinks.collection).toHaveLength(1);
+    expect(event.OtherMCParticles.collection).toHaveLength(1);
+    // the first events: nothing besides
+    const again = await readEdm4eicEvent(file, 0, names, "current");
+    expect(Object.keys(again).sort()).toEqual([...names].sort());
   });
 });
 

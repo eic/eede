@@ -72,6 +72,7 @@ function pointsTo(value) {
  * same particles twice. Found from the first 10 events: what their
  * particles point to; links and vertices from the first of them with
  * particles, and links also by EICrecon's names. [] if none has particles.
+ * readEdm4eicEvent adds what a later event points to besides.
  */
 export async function edm4eicCollections(file) {
   const infos = file.collections("events").filter((c) => !c.isSubset);
@@ -140,14 +141,68 @@ export async function edm4eicCollections(file) {
   return infos.filter((c) => selected.has(c.id)).map((c) => c.name);
 }
 
+// EICrecon names the links of EcalBarrelClusters EcalBarrelClusterLinks
+function linksNamedFor(infos, name) {
+  return infos.find(
+    (c) =>
+      c.name === `${name.replace(/s$/, "")}Links` &&
+      linkAsEdm4hep(valueType(c.type)) !== undefined,
+  );
+}
+
+/**
+ * One event of a file with EDM4eic (edm4hep2json layout): the collections
+ * edm4eicCollections found, and besides those the event's particles and
+ * links point to (by the same rules: a track, cluster, particle ID or vertex
+ * collection, or MC particles, first used after the events it looked at),
+ * with the links EICrecon names after them. Each step is one more read.
+ */
+export async function readEdm4eicEvent(file, entry, collections, layout) {
+  const infos = file.collections("events").filter((c) => !c.isSubset);
+  const byId = new Map(infos.map((c) => [c.id, c]));
+  const byName = new Map(infos.map((c) => [c.name, c]));
+  const read = new Set(collections);
+  const event = await file.readEventJson(entry, { collections, layout });
+  let follow = collections;
+  for (;;) {
+    const more = new Set();
+    for (const name of follow) {
+      const type = valueType(byName.get(name)?.type ?? "");
+      const isParticle = type === "edm4eic::ReconstructedParticle";
+      if (!isParticle && linkAsEdm4hep(type) === undefined) continue;
+      for (const object of event[name]?.collection ?? []) {
+        const values = isParticle ? Object.values(object) : [object.to];
+        for (const id of values.flatMap(pointsTo)) {
+          const target = byId.get(id.collectionID);
+          if (target !== undefined && !read.has(target.name)) {
+            more.add(target.name);
+          }
+        }
+      }
+    }
+    for (const name of [...more]) {
+      const links = linksNamedFor(infos, name);
+      if (links !== undefined && !read.has(links.name)) more.add(links.name);
+    }
+    if (more.size === 0) return event;
+    follow = [...more];
+    for (const name of follow) read.add(name);
+    Object.assign(
+      event,
+      await file.readEventJson(entry, { collections: follow, layout }),
+    );
+  }
+}
+
 /**
  * Shows the EDM4eic collections of one event (edm4hep2json layout) as their
  * EDM4hep roles, in place:
  * - collType edm4eic::XCollection -> edm4hep::XCollection, and link types
  *   likewise; datamodelType keeps the original;
- * - members: the names of the EDM4eic definition's members, which the
- *   loader reads instead of the EDM4hep ones;
- * - relations EDM4eic names differently are renamed;
+ * - members and relations: those of the EDM4eic definition, which the
+ *   loader reads instead of the EDM4hep ones (e.g. a particle's
+ *   startVertex, where EDM4hep >= 0.99 has decayVertex);
+ * - relations EDM4eic names differently from EDM4hep are renamed;
  * - collSchemaVersion (EDM4eic's) is moved to datamodelSchemaVersion, so
  *   that eede picks its schema from the EDM4hep collections;
  * - ParticleID.particle, which EICrecon leaves unset, is set from
@@ -171,12 +226,19 @@ export function showEdm4eicAsEdm4hep(event, file) {
     }
     coll.collType = `${role}Collection`;
     const definition = file.datatype(type);
+    const renamed = renamedRelations[type] ?? {};
     if (definition !== undefined) {
       coll.members = [...definition.members, ...definition.vectorMembers].map(
         (m) => m.name,
       );
+      const asEdm4hep = (relation) => ({
+        name: renamed[relation.name] ?? relation.name,
+        type: edm4eicRoles[relation.type] ?? relation.type,
+      });
+      coll.oneToOneRelations = definition.oneToOneRelations?.map(asEdm4hep);
+      coll.oneToManyRelations = definition.oneToManyRelations?.map(asEdm4hep);
     }
-    for (const [from, to] of Object.entries(renamedRelations[type] ?? {})) {
+    for (const [from, to] of Object.entries(renamed)) {
       for (const object of coll.collection) {
         if (from in object) {
           object[to] = object[from];

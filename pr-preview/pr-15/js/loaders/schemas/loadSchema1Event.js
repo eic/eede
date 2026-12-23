@@ -118,6 +118,7 @@ export function handleSchema1Event(eventData) {
               if (relation.index < 0) continue;
               const fromObject = fromCollection[index];
               const toObject = toCollection[relation.index];
+              if (!fromObject || !toObject) continue;
 
               const linkType = linkTypes[name];
               const link = new linkType(fromObject, toObject);
@@ -214,6 +215,8 @@ export function handleSchema1Event(eventData) {
         for (const associationElement of collection) {
           const fromObject = fromCollection[associationElement[fromName].index];
           const toObject = toCollection[associationElement[toName].index];
+          // an end whose collection is not loaded (or an unset relation)
+          if (!fromObject || !toObject) continue;
 
           const linkType = linkTypes[association];
 

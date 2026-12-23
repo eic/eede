@@ -1,4 +1,4 @@
-import { getCurrentSchemaVersion } from "../../../state/globals.js";
+import { vertexOf } from "../../../lib/utils/vertex.js";
 
 export function positionRecoClusterTrackVertex(viewObjects) {
   const recoParticles =
@@ -22,9 +22,6 @@ export function positionRecoClusterTrackVertex(viewObjects) {
     return object;
   };
 
-  const vertexRelStr =
-    getCurrentSchemaVersion() < 2 ? "startVertex" : "decayVertex";
-
   const firstRecoParticle = recoParticles[0];
   const recoHeight = firstRecoParticle.height;
   const recoVerticalGap = parseInt(recoHeight * 0.3);
@@ -43,7 +40,7 @@ export function positionRecoClusterTrackVertex(viewObjects) {
   const trackWidth = firstTrack.width;
 
   const firstVertex = recoParticles.find((particle) => {
-    const vertexRelation = particle.oneToOneRelations[vertexRelStr];
+    const vertexRelation = vertexOf(particle);
     if (vertexRelation !== undefined) {
       return vertexRelation.to;
     }
@@ -78,7 +75,7 @@ export function positionRecoClusterTrackVertex(viewObjects) {
   recoParticles.forEach((particle) => {
     const clusterRelations = particle.oneToManyRelations["clusters"];
     const trackRelations = particle.oneToManyRelations["tracks"];
-    const vertexRelation = particle.oneToOneRelations[vertexRelStr];
+    const vertexRelation = vertexOf(particle);
 
     const relationsHeight = parseInt(
       clusterRelations.length * (clusterHeight + clusterVerticalGap) +

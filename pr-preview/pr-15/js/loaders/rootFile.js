@@ -7,6 +7,7 @@ import { supportedEDM4hepTypes } from "../../model/datatypes.js";
 import {
   edm4eicCollections,
   hasEdm4eic,
+  readEdm4eicEvent,
   showEdm4eicAsEdm4hep,
 } from "./edm4eic.js";
 
@@ -59,16 +60,18 @@ export async function openRootFile(source) {
     .map((c) => c.name);
   // EDM4eic reconstruction output (ePIC): instead, its final particles and
   // what they relate to, shown as EDM4hep (edm4eic.js)
+  let edm4eic = false;
   if (hasEdm4eic(file)) {
-    const edm4eic = await edm4eicCollections(file);
-    if (edm4eic.length > 0) collections = edm4eic;
+    const found = await edm4eicCollections(file);
+    edm4eic = found.length > 0;
+    if (edm4eic) collections = found;
   }
   const entries = await file.entries("events");
   // eede's loaders for schema 0 and 1 (EDM4hep < 0.99) read the JSON of
   // edm4hep2json with podio <= 1.0: a OneToOne relation is a bare ObjectID,
   // where podio >= 1.1 writes an array of one.
   const layout = schema <= 1 ? "legacy" : "current";
-  return { file, collections, entries, layout, schema };
+  return { file, collections, entries, layout, schema, edm4eic };
 }
 
 // The schema version eede will pick for the file's events (see
@@ -100,10 +103,17 @@ function valueType(collType) {
 
 /** One event, as edm4hep2json writes it under "Event <entry>". */
 export async function readRootEvent(rootFile, entry) {
-  const event = await rootFile.file.readEventJson(entry, {
-    collections: rootFile.collections,
-    layout: rootFile.layout,
-  });
+  const event = rootFile.edm4eic
+    ? await readEdm4eicEvent(
+        rootFile.file,
+        entry,
+        rootFile.collections,
+        rootFile.layout,
+      )
+    : await rootFile.file.readEventJson(entry, {
+        collections: rootFile.collections,
+        layout: rootFile.layout,
+      });
   if (hasEdm4eic(rootFile.file)) showEdm4eicAsEdm4hep(event, rootFile.file);
   const out = {};
   for (const [name, value] of Object.entries(event)) {

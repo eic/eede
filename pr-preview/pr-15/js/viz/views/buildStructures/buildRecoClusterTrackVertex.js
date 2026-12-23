@@ -1,5 +1,5 @@
 import { emptyCopyObject } from "../../../lib/utils/copy.js";
-import { getCurrentSchemaVersion } from "../../../state/globals.js";
+import { vertexOf } from "../../../lib/utils/vertex.js";
 
 export function buildRecoClusterTrackVertex(currentObjects, viewObjects) {
   emptyCopyObject(currentObjects, viewObjects);
@@ -16,15 +16,12 @@ export function buildRecoClusterTrackVertex(currentObjects, viewObjects) {
   const tracks = [];
   const vertexCollection = [];
 
-  const vertexRelStr =
-    getCurrentSchemaVersion() < 2 ? "startVertex" : "decayVertex";
-
   fromCollection.forEach((particle) => {
     const id = `${particle.index}-${particle.collectionId}`;
 
     const clusterRelations = particle.oneToManyRelations["clusters"];
     const trackRelations = particle.oneToManyRelations["tracks"];
-    const vertexRelation = particle.oneToOneRelations[vertexRelStr];
+    const vertexRelation = vertexOf(particle);
 
     const total =
       clusterRelations.length +
@@ -83,12 +80,17 @@ export function buildRecoClusterTrackVertex(currentObjects, viewObjects) {
     currentObjects.datatypes["edm4hep::ReconstructedParticle"].oneToMany[
       "tracks"
     ];
-  viewObjects.datatypes["edm4hep::ReconstructedParticle"].oneToOne[
-    vertexRelStr
-  ] =
-    currentObjects.datatypes["edm4hep::ReconstructedParticle"].oneToOne[
-      vertexRelStr
-    ];
+  for (const vertexRelation of ["startVertex", "decayVertex"]) {
+    const links =
+      currentObjects.datatypes["edm4hep::ReconstructedParticle"].oneToOne[
+        vertexRelation
+      ];
+    if (links !== undefined) {
+      viewObjects.datatypes["edm4hep::ReconstructedParticle"].oneToOne[
+        vertexRelation
+      ] = links;
+    }
+  }
 
   viewObjects.datatypes["edm4hep::Cluster"].collection = clusters;
   viewObjects.datatypes["edm4hep::Track"].collection = tracks;
