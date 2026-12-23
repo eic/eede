@@ -2,11 +2,12 @@ import { removeImageFromBox } from "../../viz/draw/box.js";
 
 const toggleImage = (object, newText) => {
   object.textToRender = newText;
+  // a box drawn later (draw/lazy.js) shows textToRender then
+  if (!object.contentDrawn || object.image === undefined) return;
   const renderedBox = object.renderedBox;
   removeImageFromBox(object.image, renderedBox);
-  if (renderedBox.renderable) {
-    object.drawImage(object.textToRender, object.imageY);
-  }
+  // also for boxes out of view: they show it when scrolled to
+  object.drawImage(object.textToRender, object.imageY);
 };
 
 export const togglePDG = (objects) => {

@@ -31,7 +31,7 @@ class Track extends EDMObject {
       const p = Math.sqrt(x * x + y * y + z * z);
       lines.push("p = " + parseInt(p * 100) / 100 + " GeV");
       lines.push("charge = " + this.charge);
-      lines.push("PDG hypothesis: " + this.pdg);
+      lines.push("PDG = " + this.pdg); // the mass hypothesis of the fit
     } else {
       lines.push("dEdx = " + this.dEdx);
       const trackerHitsCount = this.trackerHitsCount;
