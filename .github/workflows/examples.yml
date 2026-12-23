@@ -1,0 +1,94 @@
+name: Publish example files
+
+# Copies EDM4hep files that eic/epic's CI simulates (npsim, 100 events,
+# epic_craterlake, RNTuple) to gh-pages:examples/epic/. eede opens them from
+# there: GitHub Pages serves them with the Range and CORS headers that
+# podio-reader needs, while CI artifacts are zip files behind an
+# authenticated API, which a browser cannot read.
+#
+# Run by hand (Actions > Publish example files > Run workflow). Each run
+# adds the files' size to gh-pages' history, so it is not scheduled.
+# On pull requests that change this file it downloads and checks the
+# files without publishing them.
+
+on:
+    workflow_dispatch:
+        inputs:
+            artifacts:
+                description: Names of eic/epic artifacts from main, space-separated
+                default: sim_pi_1GeV_20GeV_epic_craterlake.edm4hep.root sim_e_1GeV_20GeV_epic_craterlake.edm4hep.root
+    pull_request:
+        paths:
+            - .github/workflows/examples.yml
+
+concurrency: publish-examples
+
+permissions:
+    contents: write
+
+jobs:
+    publish:
+        runs-on: ubuntu-latest
+        env:
+            ARTIFACTS: ${{ inputs.artifacts || 'sim_pi_1GeV_20GeV_epic_craterlake.edm4hep.root sim_e_1GeV_20GeV_epic_craterlake.edm4hep.root' }}
+        steps:
+            - uses: actions/checkout@v4
+              with:
+                  persist-credentials: false
+
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 22
+                  cache: npm
+
+            - run: npm ci
+
+            - name: Download the newest artifacts from eic/epic main
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  set -euo pipefail
+                  mkdir -p out/epic
+                  echo '[' > out/epic/sources.json
+                  sep=''
+                  for name in $ARTIFACTS; do
+                    artifact=$(gh api "repos/eic/epic/actions/artifacts?name=${name}&per_page=100" \
+                      --jq '[.artifacts[] | select(.workflow_run.head_branch == "main" and (.expired | not))] | sort_by(.created_at) | last // empty')
+                    if [ -z "$artifact" ]; then
+                      echo "::error::No unexpired artifact '${name}' from eic/epic main"
+                      exit 1
+                    fi
+                    id=$(jq -r .id <<< "$artifact")
+                    gh api "repos/eic/epic/actions/artifacts/${id}/zip" > artifact.zip
+                    unzip -o -d out/epic artifact.zip
+                    rm artifact.zip
+                    printf '%s%s\n' "$sep" "$(jq -c --arg file "$name" '{file: $file, created_at, run: "https://github.com/eic/epic/actions/runs/\(.workflow_run.id)", commit: .workflow_run.head_sha}' <<< "$artifact")" >> out/epic/sources.json
+                    sep=','
+                  done
+                  echo ']' >> out/epic/sources.json
+                  jq . out/epic/sources.json
+                  ls -l out/epic
+
+            - name: Check that podio-reader reads them
+              run: |
+                  cat > check.mjs <<'JS'
+                  import { PodioFile } from "podio-reader";
+                  for (const path of process.argv.slice(2)) {
+                    const file = await PodioFile.open(path, { onWarning() {} });
+                    const entries = await file.entries("events");
+                    const event = await file.readEventJson(0, { collections: ["MCParticles"] });
+                    const particles = event.MCParticles.collection.length;
+                    if (!(entries > 0 && particles > 0)) throw new Error(`${path}: ${entries} events, ${particles} MCParticles`);
+                    console.log(`${path}: ${entries} events, ${particles} MCParticles in event 0`);
+                  }
+                  JS
+                  node check.mjs out/epic/*.root
+
+            - name: Publish to gh-pages:examples/
+              if: github.event_name == 'workflow_dispatch'
+              uses: JamesIves/github-pages-deploy-action@v4
+              with:
+                  folder: out
+                  target-folder: examples
+                  clean: true
+                  force: false
