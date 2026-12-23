@@ -1,22 +1,23 @@
-export function infoMsg(msg) {
+// Messages are text, never HTML: they can hold names read from a file.
+function inputMessage(color, prefix, msg) {
   const msgDiv = document.getElementById("input-message");
   msgDiv.classList.add("mb-20");
-  msgDiv.style.color = "gray";
-  msgDiv.innerHTML = "<p>Info: " + msg + "</p>";
+  msgDiv.style.color = color;
+  const p = document.createElement("p");
+  p.textContent = `${prefix}: ${msg}`;
+  msgDiv.replaceChildren(p);
+}
+
+export function infoMsg(msg) {
+  inputMessage("gray", "Info", msg);
 }
 
 export function warningMsg(msg) {
-  const msgDiv = document.getElementById("input-message");
-  msgDiv.classList.add("mb-20");
-  msgDiv.style.color = "orange";
-  msgDiv.innerHTML = "<p>Warning: " + msg + "</p>";
+  inputMessage("orange", "Warning", msg);
 }
 
 export function errorMsg(msg) {
-  const msgDiv = document.getElementById("input-message");
-  msgDiv.classList.add("mb-20");
-  msgDiv.style.color = "red";
-  msgDiv.innerHTML = "<p>Error: " + msg + "</p>";
+  inputMessage("red", "Error", msg);
 }
 
 export function emptyViewMessage() {

@@ -36,14 +36,16 @@ export function determineSchemaVersion(eventData) {
   return 4; // Schema 4 > 0.99.2
 }
 
-export function formatEventData(fileData, eventNum) {
+// schemaVersion: the file's, when known (a ROOT file: its events are read
+// in part, and the collections read can carry lower versions than others).
+export function formatEventData(fileData, eventNum, schemaVersion) {
   const eventData = fileData["Event " + eventNum];
 
   if (typeof eventData === "undefined") {
     return;
   }
 
-  const schemaVersion = determineSchemaVersion(eventData);
+  schemaVersion ??= determineSchemaVersion(eventData);
 
   if (typeof schemaVersion === "undefined") {
     return;
