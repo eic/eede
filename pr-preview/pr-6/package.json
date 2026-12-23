@@ -19,7 +19,7 @@
     "jest": "^30.5.2",
     "jest-environment-jsdom": "^30.5.2",
     "jsroot": "7.11.2",
-    "podio-reader": "0.1.0"
+    "podio-reader": "0.2.0"
   },
   "repository": {
     "type": "git",
