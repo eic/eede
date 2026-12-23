@@ -1,6 +1,6 @@
 // Checks the extension in Chromium: reads of a file on key4hep.web.cern.ch
 // (no CORS headers) from a listed page origin, with and without it.
-// Usage: node extension/test/cors.test.cjs   (needs playwright, network)
+// Usage: node extension/test/cors-check.cjs   (needs playwright, network)
 const { chromium } = require("playwright");
 const http = require("node:http");
 const path = require("node:path");

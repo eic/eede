@@ -55,7 +55,7 @@ latest run and unzip it, or use this folder.
 ## Test
 
 ```bash
-node extension/test/cors.test.cjs
+node extension/test/cors-check.cjs
 ```
 
 It needs Playwright with Chromium, and network access to `key4hep.web.cern.ch`. It reads that server's file from an empty local page:
