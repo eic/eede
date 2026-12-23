@@ -34,7 +34,8 @@ The extension has no scripts, reads no pages and sends nothing anywhere.
 
 Download `eede-cors-extension` from the
 [Browser extension workflow](../../../actions/workflows/extension.yml)'s
-latest run and unzip it, or use this folder.
+latest run and unzip it: the folder holds `manifest.json`, `rules.json` and
+this README. Or use this folder.
 
 - **Chrome, Edge, other Chromium browsers:**
   1. Open `chrome://extensions` and turn on Developer mode.
