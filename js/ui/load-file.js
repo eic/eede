@@ -69,16 +69,24 @@ function showEventAndViewSelectors(fileName) {
     "initial";
 }
 
+// Files are read asynchronously, and the user can pick another one
+// meanwhile: only the file picked last is shown.
+let latestFileLoad = 0;
+
 // podio ROOT file (TTree or RNTuple): only its metadata is read here, the
 // events when they are shown.
 async function loadRootFile(file) {
+  const load = ++latestFileLoad;
   let rootFile;
   try {
     rootFile = await openRootFile(file);
   } catch (error) {
-    errorMsg(`Could not read the ROOT file: ${error.message}`);
+    if (load === latestFileLoad) {
+      errorMsg(`Could not read the ROOT file: ${error.message}`);
+    }
     return;
   }
+  if (load !== latestFileLoad) return;
   const ret = setRootFileData(rootFile);
   if (ret.err === true) {
     errorMsg(ret.msg);
@@ -88,6 +96,7 @@ async function loadRootFile(file) {
 }
 
 function loadJsonFile(file) {
+  const load = ++latestFileLoad;
   if (!file.name.endsWith("edm4hep.json")) {
     warningMsg("Provided file might not contain EDM4hep event data!");
   }
@@ -99,8 +108,15 @@ function loadJsonFile(file) {
 
   const reader = new FileReader();
   reader.addEventListener("load", (event) => {
-    const fileText = event.target.result;
-    let ret = setFileData(JSON.parse(fileText));
+    if (load !== latestFileLoad) return;
+    let json;
+    try {
+      json = JSON.parse(event.target.result);
+    } catch (error) {
+      errorMsg(`Could not read the JSON file: ${error.message}`);
+      return;
+    }
+    let ret = setFileData(json);
 
     if (ret.err === true) {
       errorMsg(ret.msg);
@@ -129,6 +145,7 @@ document
   });
 
 document.getElementById("change-file").addEventListener("click", () => {
+  latestFileLoad++; // a file still being read is no longer wanted
   clearInputModal();
   showInputModalCloseButton();
   clearAllEventData();
