@@ -1,5 +1,10 @@
 name: Deploy PR previews to GitHub Pages
-concurrency: preview-${{ github.ref }}
+# One group per PR: for pull_request_target, github.ref is the base branch,
+# so a group named after it made the previews of PRs opened together cancel
+# each other (a group keeps one running and one pending run). Runs of
+# different PRs push to gh-pages side by side; the deploy action rebases and
+# retries a rejected push.
+concurrency: preview-${{ github.event.pull_request.number }}
 on:
     pull_request_target:
         types:
