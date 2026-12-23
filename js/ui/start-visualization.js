@@ -14,7 +14,7 @@ import { errorMsg } from "../lib/utils/messages.js";
 import { updateEventDisplay } from "../lib/utils/event-display.js";
 
 // Loader
-import { loadEvent } from "../loaders/loadEvent.js";
+import { loadEvent, readEventData } from "../loaders/loadEvent.js";
 
 // UI logic
 import { hideDeploySwitch } from "./toggle/switch-deploy.js";
@@ -39,6 +39,14 @@ document
     }
 
     const eventIndex = document.getElementById("event-number").selectedIndex;
+
+    // For a ROOT file this reads the event; fail before the UI switches
+    try {
+      await readEventData(eventIndex);
+    } catch (error) {
+      errorMsg(`Could not read the event: ${error.message}`);
+      return;
+    }
 
     if (!isPixiRunning()) {
       await startPixi();
@@ -73,7 +81,7 @@ document
 
     selectViewInformation();
 
-    loadEvent(eventIndex);
+    await loadEvent(eventIndex);
     updateEventDisplay();
 
     await activateView();

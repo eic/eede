@@ -5,12 +5,27 @@ import {
   eventCollection,
   currentVisObjects,
   getFileData,
+  getRootFile,
+  getEventNumbers,
 } from "../state/globals.js";
+import { readRootEvent } from "./rootFile.js";
 import { formatEventData } from "./handleSchema.js";
 import { objectTypes } from "../lib/constants/objectTypes.js";
 import { copyObject } from "../lib/utils/copy.js";
 
-export function loadEvent(eventIndex) {
+// Events of a ROOT file are converted to EDM4hep JSON when first needed.
+export async function readEventData(eventIndex) {
+  const rootFile = getRootFile();
+  if (rootFile === null) return;
+  const eventNumber = getEventNumbers()[parseInt(eventIndex)];
+  const eventKey = `Event ${eventNumber}`;
+  if (getFileData()[eventKey] === undefined) {
+    getFileData()[eventKey] = await readRootEvent(rootFile, eventNumber);
+  }
+}
+
+export async function loadEvent(eventIndex) {
+  await readEventData(eventIndex);
   setCurrentEventIndex(eventIndex);
 
   const currentEventIndex = getCurrentEventIndex();

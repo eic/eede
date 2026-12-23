@@ -108,13 +108,13 @@
         <form id="input-modal-form">
           <div class="mt-30 mb-20">
             <label class="mr-10" for="input-modal-file-input"
-              >Select EDM4hep JSON:</label
+              >Select EDM4hep JSON or ROOT file:</label
             >
             <input
               id="input-modal-file-input"
               name="input-modal-file-input"
               type="file"
-              accept=".json"
+              accept=".json,.root"
             />
           </div>
 
@@ -378,7 +378,11 @@
       {
         "imports": {
           "pixi.js": "https://unpkg.com/pixi.js@8.2.5/dist/pixi.min.mjs",
-          "pixi-viewport": "https://unpkg.com/pixi-viewport@6.0.3/dist/pixi_viewport.js"
+          "pixi-viewport": "https://unpkg.com/pixi-viewport@6.0.3/dist/pixi_viewport.js",
+          "podio-reader": "https://unpkg.com/podio-reader@0.1.0/dist/index.js",
+          "jsroot/io": "https://unpkg.com/jsroot@7.11.2/modules/io.mjs",
+          "jsroot/tree": "https://unpkg.com/jsroot@7.11.2/modules/tree.mjs",
+          "jsroot/rntuple": "https://unpkg.com/jsroot@7.11.2/modules/rntuple.mjs"
         }
       }
     </script>

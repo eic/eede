@@ -22,7 +22,7 @@ const nextEvent = document.getElementById("next-event");
 
 export async function switchEvent(eventIndex) {
   saveCurrentScrollPosition(getViewportPosition());
-  loadEvent(eventIndex);
+  await loadEvent(eventIndex);
   updateEventDisplay();
 
   await activateView();
