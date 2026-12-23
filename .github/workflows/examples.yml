@@ -39,9 +39,6 @@ jobs:
             - uses: actions/setup-node@v4
               with:
                   node-version: 22
-                  cache: npm
-
-            - run: npm ci
 
             - name: Download the newest artifacts from eic/epic main
               env:
@@ -70,7 +67,9 @@ jobs:
                   ls -l out/epic
 
             - name: Check that podio-reader reads them
+              working-directory: ${{ runner.temp }}
               run: |
+                  npm install --no-save --no-package-lock podio-reader@0.2.0 jsroot@7.11.2
                   cat > check.mjs <<'JS'
                   import { PodioFile } from "podio-reader";
                   for (const path of process.argv.slice(2)) {
@@ -82,7 +81,7 @@ jobs:
                     console.log(`${path}: ${entries} events, ${particles} MCParticles in event 0`);
                   }
                   JS
-                  node check.mjs out/epic/*.root
+                  node check.mjs "$GITHUB_WORKSPACE"/out/epic/*.root
 
             - name: Publish to gh-pages:examples/
               if: github.event_name == 'workflow_dispatch'
