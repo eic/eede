@@ -25,9 +25,18 @@ class Track extends EDMObject {
     const chiNdf = `${chi2}/${ndf}`;
     this.chiNdf = chiNdf;
     lines.push("chi2/ndf = " + chiNdf);
-    lines.push("dEdx = " + this.dEdx);
-    const trackerHitsCount = this.trackerHitsCount;
-    lines.push("tracker hits: " + trackerHitsCount);
+    if (this.momentum !== undefined) {
+      // EDM4eic: momentum at the vertex instead of track states
+      const { x, y, z } = this.momentum;
+      const p = Math.sqrt(x * x + y * y + z * z);
+      lines.push("p = " + parseInt(p * 100) / 100 + " GeV");
+      lines.push("charge = " + this.charge);
+      lines.push("PDG hypothesis: " + this.pdg);
+    } else {
+      lines.push("dEdx = " + this.dEdx);
+      const trackerHitsCount = this.trackerHitsCount;
+      lines.push("tracker hits: " + trackerHitsCount);
+    }
 
     addLinesToBox(lines, box, nextY);
   }

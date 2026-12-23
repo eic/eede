@@ -18,7 +18,11 @@ export const linkTypes = {
   "podio::LinkCollection<edm4hep::ReconstructedParticle,edm4hep::MCParticle>":
     MCRecoParticleAssociation,
   "edm4hep::MCRecoClusterParticleAssociation": MCRecoClusterParticleAssociation,
+  "podio::LinkCollection<edm4hep::Cluster,edm4hep::MCParticle>":
+    MCRecoClusterParticleAssociation,
   "edm4hep::MCRecoTrackParticleAssociation": MCRecoTrackParticleAssociation,
+  "podio::LinkCollection<edm4hep::Track,edm4hep::MCParticle>":
+    MCRecoTrackParticleAssociation,
   clusters: Clusters,
   tracks: Tracks,
   particles: Particles,

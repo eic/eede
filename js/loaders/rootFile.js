@@ -4,6 +4,11 @@
 import { PodioFile } from "podio-reader";
 import { determineSchemaVersion } from "./handleSchema.js";
 import { supportedEDM4hepTypes } from "../../model/datatypes.js";
+import {
+  edm4eicCollections,
+  hasEdm4eic,
+  showEdm4eicAsEdm4hep,
+} from "./edm4eic.js";
 
 // What edm4hep2json converts: EDM4hep datatypes and links between them.
 // A subset collection's type is unknown before it is read when the file
@@ -49,9 +54,15 @@ export async function openRootFile(source) {
   // Only the collections eede's loader for this schema uses: the other
   // types are never shown, and relations into them stay valid IDs. A subset
   // of unknown type (file without metadata) is read: it holds IDs only.
-  const collections = infos
+  let collections = infos
     .filter((c) => shown.has(valueType(c.type)) || c.type === "")
     .map((c) => c.name);
+  // EDM4eic reconstruction output (ePIC): instead, its final particles and
+  // what they relate to, shown as EDM4hep (edm4eic.js)
+  if (hasEdm4eic(file)) {
+    const edm4eic = await edm4eicCollections(file);
+    if (edm4eic.length > 0) collections = edm4eic;
+  }
   const entries = await file.entries("events");
   // eede's loaders for schema 0 and 1 (EDM4hep < 0.99) read the JSON of
   // edm4hep2json with podio <= 1.0: a OneToOne relation is a bare ObjectID,
@@ -93,6 +104,7 @@ export async function readRootEvent(rootFile, entry) {
     collections: rootFile.collections,
     layout: rootFile.layout,
   });
+  if (hasEdm4eic(rootFile.file)) showEdm4eicAsEdm4hep(event, rootFile.file);
   const out = {};
   for (const [name, value] of Object.entries(event)) {
     if (typeof value === "object" && !isEDM4hepType(value.collType)) continue;

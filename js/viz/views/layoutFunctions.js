@@ -53,17 +53,17 @@ export function layoutMonteCarloReco(viewObjects) {
 }
 
 export function layoutMonteCarloTrack(viewObjects) {
-  return positionAssociation(
-    viewObjects,
-    "edm4hep::MCRecoTrackParticleAssociation",
-  );
+  const typeName = schemaWithLinks()
+    ? "podio::LinkCollection<edm4hep::Track,edm4hep::MCParticle>"
+    : "edm4hep::MCRecoTrackParticleAssociation";
+  return positionAssociation(viewObjects, typeName);
 }
 
 export function layoutMonteCarloCluster(viewObjects) {
-  return positionAssociation(
-    viewObjects,
-    "edm4hep::MCRecoClusterParticleAssociation",
-  );
+  const typeName = schemaWithLinks()
+    ? "podio::LinkCollection<edm4hep::Cluster,edm4hep::MCParticle>"
+    : "edm4hep::MCRecoClusterParticleAssociation";
+  return positionAssociation(viewObjects, typeName);
 }
 
 export function layoutRecoParticleId(viewObjects) {
