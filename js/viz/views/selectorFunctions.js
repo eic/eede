@@ -50,7 +50,9 @@ export function selectMonteCarloTrack(currentObjects, viewObjects) {
   buildAssociation(
     currentObjects,
     viewObjects,
-    "edm4hep::MCRecoTrackParticleAssociation",
+    schemaWithLinks()
+      ? "podio::LinkCollection<edm4hep::Track,edm4hep::MCParticle>"
+      : "edm4hep::MCRecoTrackParticleAssociation",
     "edm4hep::Track",
     "edm4hep::MCParticle",
   );
@@ -60,7 +62,9 @@ export function selectMonteCarloCluster(currentObjects, viewObjects) {
   buildAssociation(
     currentObjects,
     viewObjects,
-    "edm4hep::MCRecoClusterParticleAssociation",
+    schemaWithLinks()
+      ? "podio::LinkCollection<edm4hep::Cluster,edm4hep::MCParticle>"
+      : "edm4hep::MCRecoClusterParticleAssociation",
     "edm4hep::Cluster",
     "edm4hep::MCParticle",
   );

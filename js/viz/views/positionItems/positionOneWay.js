@@ -32,16 +32,25 @@ export function positionOneWay(viewObjects, fromCollectionName, relationName) {
 
   const fromX = width / 2 - fromWidth - fromHorizontalGap;
   const toX = width / 2 + toHorizontalGap;
-  let accHeight = 0;
+  const space = height + verticalGap;
 
-  for (let i = 0; i < fromCollection.length; i++) {
-    fromCollection[i].x = fromX;
-    toCollection[i].x = toX;
-
-    const space = height + verticalGap;
-    fromCollection[i].y = topMargin + accHeight + space / 2 - fromHeight / 2;
-    toCollection[i].y = topMargin + accHeight + space / 2 - toHeight / 2;
-    accHeight += height + verticalGap;
+  // One row per "from" object, grouped by the object they point to, which
+  // is placed once, beside the middle of its group (e.g. the particle IDs
+  // of several detectors for one reconstructed particle)
+  const groups = new Map();
+  relations.forEach(({ from, to }) => {
+    if (!groups.has(to)) groups.set(to, []);
+    groups.get(to).push(from);
+  });
+  let row = 0;
+  for (const [to, froms] of groups) {
+    to.x = toX;
+    to.y = topMargin + (row + froms.length / 2) * space - toHeight / 2;
+    for (const from of froms) {
+      from.x = fromX;
+      from.y = topMargin + row * space + space / 2 - fromHeight / 2;
+      row += 1;
+    }
   }
 
   return [width, totalHeight + topMargin];

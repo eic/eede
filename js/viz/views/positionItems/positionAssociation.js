@@ -1,6 +1,7 @@
 // List 1:1 association in a vertical list
 export function positionAssociation(viewObjects, associationName) {
   const associations = viewObjects.associations[associationName];
+  if (!associations?.length) return [0, 0]; // "No objects satisfy ..."
 
   const fromWidth = associations[0].from.width;
   const toWidth = associations[0].to.width;

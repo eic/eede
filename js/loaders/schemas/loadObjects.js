@@ -20,12 +20,15 @@ function loadEmptyRelations(object, relations) {
   }
 }
 
+// members: names of the members to read, when the collection's datamodel
+// is not EDM4hep (see edm4eic.js); otherwise those of the EDM4hep type
 export function loadPlainObject(
   collection,
   dataTypeName,
   collectionId,
   collectionName,
   schemaVersion,
+  members,
 ) {
   const objects = [];
   const supportedEDM4hepTypes = getSupportedEDM4hepTypes(schemaVersion);
@@ -39,7 +42,8 @@ export function loadPlainObject(
     loadMembers(
       newObject,
       collElem,
-      supportedEDM4hepTypes[dataTypeName].members,
+      members?.map((name) => ({ name })) ??
+        supportedEDM4hepTypes[dataTypeName].members,
     );
     loadEmptyRelations(newObject, supportedEDM4hepTypes[dataTypeName]);
 

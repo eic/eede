@@ -2,6 +2,24 @@ import { linkTypes } from "../../lib/constants/linkTypes.js";
 import { getSupportedEDM4hepTypes } from "../../state/globals.js";
 import { loadPlainObject } from "./loadObjects.js";
 
+// The object an ObjectID points to, among the loaded objects of a type;
+// each relation is resolved by its own collection ID, as one relation can
+// point into several collections (e.g. clusters of different calorimeters)
+function objectFor(visObjects, type, id) {
+  if (id === undefined || id.index < 0) return undefined;
+  const byCollection = (visObjects.byCollection ??= new Map());
+  const key = `${type} ${id.collectionID}`;
+  if (!byCollection.has(key)) {
+    byCollection.set(
+      key,
+      visObjects.datatypes[type].collection.filter(
+        (object) => object.collectionId === id.collectionID,
+      ),
+    );
+  }
+  return byCollection.get(key)[id.index];
+}
+
 export function handleSchema4Event(eventData) {
   const visObjects = {
     datatypes: {},
@@ -73,6 +91,7 @@ export function handleSchema4Event(eventData) {
         collectionId,
         collName,
         "4",
+        collObj.members,
       );
       visObjects.datatypes[dataTypeName].collection.push(...objectCollection);
     }
@@ -88,15 +107,24 @@ export function handleSchema4Event(eventData) {
 
   for (const dataTypeName of supportedDataTypeNames) {
     const supportedCollType = `${dataTypeName}Collection`;
-    const possibleOneToOneRelations =
-      supportedEDM4hepTypes[dataTypeName].oneToOneRelations ?? [];
-    const possibleOneToManyRelations =
-      supportedEDM4hepTypes[dataTypeName].oneToManyRelations ?? [];
 
     for (const collObj of Object.values(eventData)) {
       if (collObj.collType !== supportedCollType) {
         continue;
       }
+      // The relations of the collection's own datamodel when it is not
+      // EDM4hep (see edm4eic.js): those eede has a link type for
+      const ownRelations = (relations) =>
+        relations?.filter((rel) => rel.name in linkTypes);
+      const possibleOneToOneRelations =
+        ownRelations(collObj.oneToOneRelations) ??
+        supportedEDM4hepTypes[dataTypeName].oneToOneRelations ??
+        [];
+      const possibleOneToManyRelations =
+        ownRelations(collObj.oneToManyRelations) ??
+        supportedEDM4hepTypes[dataTypeName].oneToManyRelations ??
+        [];
+      const relationLinks = visObjects.datatypes[dataTypeName];
 
       const fromVisCollection = visObjects.datatypes[
         dataTypeName
@@ -111,49 +139,19 @@ export function handleSchema4Event(eventData) {
           return;
         }
 
-        const oneToOneRelationData = collObj.collection
-          .map((object) => object[rel.name])
-          .filter((object) => object !== undefined)
-          .map((object) => object[0]);
-
-        if (oneToOneRelationData.length === 0) {
-          return;
-        }
-
-        const toCollectionID =
-          oneToOneRelationData.find((relation) => "collectionID" in relation)
-            .collectionID ?? null;
-
-        if (!toCollectionID) {
-          return;
-        }
-
-        const toVisCollection = visObjects.datatypes[
-          rel.type
-        ].collection.filter((object) => object.collectionId === toCollectionID);
-
-        if (!toVisCollection) {
-          return;
-        }
-
-        for (const [index, relation] of oneToOneRelationData.entries()) {
-          if (relation.index < 0) {
-            continue;
-          }
-
+        for (const [index, object] of collObj.collection.entries()) {
           const fromObject = fromVisCollection[index];
-          if (!fromObject) {
-            continue;
-          }
-          const toObject = toVisCollection[relation.index];
-          if (!toObject) {
-            continue;
-          }
+          const toObject = objectFor(
+            visObjects,
+            rel.type,
+            [object[rel.name]].flat()[0],
+          );
+          if (!fromObject || !toObject) continue;
 
           const linkType = linkTypes[rel.name];
           const link = new linkType(fromObject, toObject);
           fromObject.oneToOneRelations[rel.name] = link;
-          visObjects.datatypes[dataTypeName].oneToOne[rel.name].push(link);
+          (relationLinks.oneToOne[rel.name] ??= []).push(link);
         }
       });
 
@@ -164,51 +162,18 @@ export function handleSchema4Event(eventData) {
           return;
         }
 
-        const oneToManyRelationData = collObj.collection
-          .map((object) => object[rel.name])
-          .filter((object) => object !== undefined);
-
-        if (oneToManyRelationData.length === 0) {
-          return;
-        }
-
-        const toCollectionID =
-          oneToManyRelationData.find(
-            (relation) => relation?.[0]?.collectionID !== undefined,
-          )?.[0]?.collectionID ?? null;
-
-        if (!toCollectionID) {
-          return;
-        }
-
-        const toCollection = visObjects.datatypes[rel.type].collection.filter(
-          (object) => object.collectionId === toCollectionID,
-        );
-
-        for (const [index, relation] of oneToManyRelationData.entries()) {
-          if (relation.length === 0) {
-            continue;
-          }
-
+        for (const [index, object] of collObj.collection.entries()) {
           const fromObject = fromVisCollection[index];
-          if (!fromObject) {
-            continue;
-          }
+          if (!fromObject) continue;
 
-          for (const relationElement of relation) {
-            if (relationElement.index < 0) {
-              continue;
-            }
-
-            const toObject = toCollection[relationElement.index];
-            if (!toObject) {
-              continue;
-            }
+          for (const relationElement of object[rel.name] ?? []) {
+            const toObject = objectFor(visObjects, rel.type, relationElement);
+            if (!toObject) continue;
 
             const linkType = linkTypes[rel.name];
             const link = new linkType(fromObject, toObject);
-            fromObject.oneToManyRelations[rel.name].push(link);
-            visObjects.datatypes[dataTypeName].oneToMany[rel.name].push(link);
+            (fromObject.oneToManyRelations[rel.name] ??= []).push(link);
+            (relationLinks.oneToMany[rel.name] ??= []).push(link);
           }
         }
       });
@@ -230,23 +195,18 @@ export function handleSchema4Event(eventData) {
         const { type: toType, name: toName } =
           supportedEDM4hepTypes[linkCollectionName].oneToOneRelations[1];
 
-        const fromCollectionID = collection.find(
-          (relation) => relation[fromName].collectionID !== undefined,
-        )[fromName].collectionID;
-        const toCollectionID = collection.find(
-          (relation) => relation[toName].collectionID !== undefined,
-        )[toName].collectionID;
-
-        const fromCollection = visObjects.datatypes[fromType].collection.filter(
-          (object) => object.collectionId === fromCollectionID,
-        );
-        const toCollection = visObjects.datatypes[toType].collection.filter(
-          (object) => object.collectionId === toCollectionID,
-        );
-
         for (const associationElement of collection) {
-          const fromObject = fromCollection[associationElement[fromName].index];
-          const toObject = toCollection[associationElement[toName].index];
+          const fromObject = objectFor(
+            visObjects,
+            fromType,
+            associationElement[fromName],
+          );
+          const toObject = objectFor(
+            visObjects,
+            toType,
+            associationElement[toName],
+          );
+          if (!fromObject || !toObject) continue;
 
           const linkType = linkTypes[linkCollectionName];
 
@@ -267,5 +227,6 @@ export function handleSchema4Event(eventData) {
     });
   }
 
+  delete visObjects.byCollection;
   return visObjects;
 }
