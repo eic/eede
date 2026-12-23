@@ -16,6 +16,7 @@ import { warningMsg, errorMsg } from "../lib/utils/messages.js";
 
 // Loaders
 import { openRootFile } from "../loaders/rootFile.js";
+import { hideWelcomeModal } from "./modals/welcome.js";
 
 // Visualization code
 import { possibleViews } from "../viz/views/viewsDictionary.js";
@@ -26,6 +27,7 @@ import {
   showInputModalCloseButton,
   clearInputModal,
   showInputModal,
+  clearEventAndViewSelectors,
 } from "./modals/input.js";
 
 // After a file is loaded: fill the event selector and offer the views.
@@ -69,20 +71,29 @@ function showEventAndViewSelectors(fileName) {
     "initial";
 }
 
-// Files are read asynchronously, and the user can pick another one
-// meanwhile: only the file picked last is shown.
+// Files are read asynchronously, and the user can pick or enter another one
+// meanwhile: only the file asked for last is shown. Each load takes a number;
+// a load that is no longer the latest changes nothing.
 let latestFileLoad = 0;
 
-// podio ROOT file (TTree or RNTuple): only its metadata is read here, the
-// events when they are shown.
-async function loadRootFile(file) {
-  const load = ++latestFileLoad;
+// A new file is being opened: the previous one's event and view selectors go
+// (the entered URL stays).
+function startFileLoad() {
+  clearEventAndViewSelectors();
+  return ++latestFileLoad;
+}
+
+// podio ROOT file (TTree or RNTuple), a picked File or an http(s) URL: only
+// its metadata is read here, the events when they are shown. A URL is read
+// with HTTP range requests; its server must allow them (and CORS).
+async function loadRootFile(source, name, load) {
   let rootFile;
   try {
-    rootFile = await openRootFile(file);
+    rootFile = await openRootFile(source);
   } catch (error) {
+    const problem = (await httpProblem(source)) ?? error.message;
     if (load === latestFileLoad) {
-      errorMsg(`Could not read the ROOT file: ${error.message}`);
+      errorMsg(`Could not read the ROOT file: ${problem}`);
     }
     return;
   }
@@ -92,11 +103,89 @@ async function loadRootFile(file) {
     errorMsg(ret.msg);
     return;
   }
-  showEventAndViewSelectors(file.name);
+  showEventAndViewSelectors(name);
 }
 
-function loadJsonFile(file) {
-  const load = ++latestFileLoad;
+// For a URL that failed to read: the HTTP status, if that was the problem.
+// JSROOT's own message does not say.
+async function httpProblem(source) {
+  if (typeof source !== "string") return undefined;
+  try {
+    const response = await fetch(source, { method: "HEAD" });
+    if (!response.ok) {
+      return `${source}: HTTP ${response.status} ${response.statusText}`;
+    }
+  } catch (error) {
+    return `${source}: ${error.message} (no response, or the server does not allow cross-origin requests)`;
+  }
+  return undefined;
+}
+
+function setJsonData(json, name, load) {
+  if (load !== latestFileLoad) return;
+  const ret = setFileData(json);
+  if (ret.err === true) {
+    errorMsg(ret.msg);
+    return;
+  }
+  showEventAndViewSelectors(name);
+}
+
+async function loadJsonUrl(url, name, load) {
+  let json;
+  try {
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status} ${response.statusText}`);
+    }
+    json = await response.json();
+  } catch (error) {
+    if (load === latestFileLoad) {
+      errorMsg(`Could not read the JSON file: ${error.message}`);
+    }
+    return;
+  }
+  setJsonData(json, name, load);
+}
+
+// The file name in a URL's path, decoded if it is valid percent-encoding
+function urlFileName(url) {
+  const last = url.pathname.split("/").pop();
+  try {
+    return decodeURIComponent(last) || url.href;
+  } catch {
+    return last || url.href;
+  }
+}
+
+// An http(s) URL of a ROOT or EDM4hep JSON file, told apart by the extension
+// of its path.
+export async function loadUrl(text) {
+  let url;
+  try {
+    url = new URL(text, document.baseURI);
+  } catch {
+    errorMsg(`Not a URL: ${text}`);
+    return;
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") {
+    errorMsg(
+      `Only http(s) URLs can be opened, not ${url.protocol} (XRootD: use the server's https endpoint)`,
+    );
+    return;
+  }
+  hideInputModalCloseButton();
+  clearAllEventData();
+  const load = startFileLoad();
+  const name = urlFileName(url);
+  if (url.pathname.endsWith(".root")) {
+    await loadRootFile(url.href, name, load);
+  } else {
+    await loadJsonUrl(url.href, name, load);
+  }
+}
+
+function loadJsonFile(file, load) {
   if (!file.name.endsWith("edm4hep.json")) {
     warningMsg("Provided file might not contain EDM4hep event data!");
   }
@@ -116,14 +205,7 @@ function loadJsonFile(file) {
       errorMsg(`Could not read the JSON file: ${error.message}`);
       return;
     }
-    let ret = setFileData(json);
-
-    if (ret.err === true) {
-      errorMsg(ret.msg);
-      return;
-    }
-
-    showEventAndViewSelectors(file.name);
+    setJsonData(json, file.name, load);
   });
   reader.readAsText(file);
 }
@@ -137,12 +219,37 @@ document
     if (file === undefined) {
       return;
     }
+    const load = startFileLoad();
     if (file.name.endsWith(".root")) {
-      loadRootFile(file);
+      loadRootFile(file, file.name, load);
     } else {
-      loadJsonFile(file);
+      loadJsonFile(file, load);
     }
   });
+
+document
+  .getElementById("input-modal-url-button")
+  .addEventListener("click", () => {
+    const text = document.getElementById("input-modal-url-input").value.trim();
+    if (text !== "") loadUrl(text);
+  });
+
+document
+  .getElementById("input-modal-url-input")
+  .addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    document.getElementById("input-modal-url-button").click();
+  });
+
+// Deep link: index.html?file=<url> opens that file at once
+const fileParameter = new URLSearchParams(window.location.search).get("file");
+if (fileParameter) {
+  hideWelcomeModal();
+  showInputModal();
+  document.getElementById("input-modal-url-input").value = fileParameter;
+  loadUrl(fileParameter);
+}
 
 document.getElementById("change-file").addEventListener("click", () => {
   latestFileLoad++; // a file still being read is no longer wanted

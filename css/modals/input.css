@@ -32,6 +32,29 @@
   cursor: pointer;
 }
 
+#input-modal-url-input {
+  width: 28em;
+  max-width: 60vw;
+  padding: 4px;
+  border: 1px solid var(--color-neutral-400);
+  border-radius: var(--border-radius);
+}
+
+#input-modal-url-button {
+  padding: 4px 12px;
+  border: 1px solid var(--color-blue-500);
+  border-radius: var(--border-radius);
+  color: var(--color-blue-500);
+  background-color: var(--color-neutral-50);
+  cursor: pointer;
+}
+
+#input-modal-url-button:hover,
+#input-modal-url-button:focus {
+  background-color: var(--color-blue-500);
+  color: var(--color-neutral-50);
+}
+
 #event-selector {
   display: none;
 }

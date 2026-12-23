@@ -16,16 +16,20 @@ export function showInputModalCloseButton() {
   document.getElementById("input-modal-close-button").style.display = "block";
 }
 
-export function clearInputModal() {
-  document.getElementById("input-message").replaceChildren();
-
-  document.getElementById("input-modal-form").reset();
-
+export function clearEventAndViewSelectors() {
   document.getElementById("event-number").replaceChildren();
   document.getElementById("event-selector").style.display = "none";
 
   document.getElementById("available-views").replaceChildren();
   document.getElementById("input-modal-view-selector").style.display = "none";
+}
+
+export function clearInputModal() {
+  document.getElementById("input-message").replaceChildren();
+
+  document.getElementById("input-modal-form").reset();
+
+  clearEventAndViewSelectors();
 }
 
 document
