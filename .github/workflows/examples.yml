@@ -48,9 +48,11 @@ jobs:
                   mkdir -p out/epic
                   echo '[' > out/epic/sources.json
                   sep=''
+                  # runs on eic/epic main itself: a fork's branch can be named
+                  # main too (eic/epic runs this workflow on pull requests)
                   for name in $ARTIFACTS; do
                     artifact=$(gh api "repos/eic/epic/actions/artifacts?name=${name}&per_page=100" \
-                      --jq '[.artifacts[] | select(.workflow_run.head_branch == "main" and (.expired | not))] | sort_by(.created_at) | last // empty')
+                      --jq '[.artifacts[] | select(.workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id and (.expired | not))] | sort_by(.created_at) | last // empty')
                     if [ -z "$artifact" ]; then
                       echo "::error::No unexpired artifact '${name}' from eic/epic main"
                       exit 1
