@@ -74,6 +74,7 @@ async function reads(withExtension, origin) {
     const { version, hosts } = JSON.parse(withExt.detected);
     assert.match(version, /^\d+\.\d+\.\d+$/);
     assert.ok(hosts.includes("key4hep.web.cern.ch"));
+    assert.ok(!hosts.includes("127.0.0.1"));
 
     const other = await reads(true, at(unlisted));
     console.log("with, unlisted origin:  ", other);
