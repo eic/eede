@@ -46,7 +46,11 @@ export async function loadEvent(eventIndex) {
 
   if (eventCollection[currentEventIndex] === undefined) {
     // Retrieve an event by its index
-    const objects = formatEventData(getFileData(), getCurrentEventNumber());
+    const objects = formatEventData(
+      getFileData(),
+      getCurrentEventNumber(),
+      getRootFile()?.schema,
+    );
 
     // Cache parsed data in eventCollection variable
     eventCollection[currentEventIndex] = objects;

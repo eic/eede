@@ -3,7 +3,10 @@
 import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { openRootFile, readRootEvent } from "../js/loaders/rootFile.js";
-import { formatEventData } from "../js/loaders/handleSchema.js";
+import {
+  formatEventData,
+  determineSchemaVersion,
+} from "../js/loaders/handleSchema.js";
 import { getCurrentSchemaVersion } from "../js/state/globals.js";
 
 const dir = fileURLToPath(new URL("./root/", import.meta.url));
@@ -84,6 +87,18 @@ describe.each(cases)("$file", ({ file, reference, schema, legacy }) => {
       );
     },
   );
+
+  // e.g. a modern file of which only an old (schema 1) collection is read
+  test("the file's schema version is kept when the collections read carry a lower one", async () => {
+    expect(rootFile.schema).toBe(schema);
+    const one = { ...rootFile, collections: ["EmptyClusters"] };
+    const event = await readRootEvent(one, 0);
+    event.EmptyClusters.collSchemaVersion = 1;
+    delete event.edm4hepVersion;
+    expect(determineSchemaVersion(event)).toBe(1);
+    formatEventData({ "Event 0": event }, 0, rootFile.schema);
+    expect(getCurrentSchemaVersion()).toBe(schema);
+  });
 
   test.each([0, 1, 2])("eede reads event %i as from JSON", async (entry) => {
     const event = await readRootEvent(rootFile, entry);
