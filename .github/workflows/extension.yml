@@ -39,7 +39,7 @@ jobs:
             - name: Test in Chromium
               env:
                   NODE_PATH: ${{ runner.temp }}/node_modules
-              run: node extension/test/cors.test.cjs
+              run: node extension/test/cors-check.cjs
 
             - name: Package
               run: npx -y web-ext@8 build --source-dir extension --ignore-files "test" "_metadata" ".gitignore" --artifacts-dir dist
