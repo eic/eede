@@ -41,11 +41,14 @@ jobs:
                   NODE_PATH: ${{ runner.temp }}/node_modules
               run: node extension/test/cors-check.cjs
 
-            - name: Package
-              run: npx -y web-ext@8 build --source-dir extension --ignore-files "test" "_metadata" ".gitignore" --artifacts-dir dist
-
+            # GitHub zips the uploaded files: unzipping the download gives a
+            # folder with manifest.json, ready for "Load unpacked" (Chrome) or
+            # "Load Temporary Add-on" (Firefox).
             - uses: actions/upload-artifact@v4
               with:
                   name: eede-cors-extension
-                  path: dist/*.zip
+                  path: |
+                      extension/manifest.json
+                      extension/rules.json
+                      extension/README.md
                   if-no-files-found: error
